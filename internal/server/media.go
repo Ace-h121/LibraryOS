@@ -38,6 +38,8 @@ func (m *MediaHandler) Middleware(next http.Handler) http.Handler {
 			m.serveCover(w, r, id)
 		case r.URL.Path == "/local/avatar":
 			m.serveAvatar(w, r)
+		case r.URL.Path == "/local/brand-icon":
+			m.serveBrandIcon(w, r)
 		default:
 			next.ServeHTTP(w, r)
 		}
@@ -122,6 +124,24 @@ func (m *MediaHandler) serveAvatar(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Cache-Control", "no-cache")
 	http.ServeFile(w, r, avatarPath)
+}
+
+func (m *MediaHandler) serveBrandIcon(w http.ResponseWriter, r *http.Request) {
+	var iconPath string
+	err := m.db.QueryRow(`SELECT value FROM settings WHERE key = 'ui_brand_icon_path'`).Scan(&iconPath)
+	if err != nil || iconPath == "" {
+		http.NotFound(w, r)
+		return
+	}
+
+	// Confine serving strictly to the managed avatar/branding directory.
+	if !isWithinDir(iconPath, m.avatar) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+
+	w.Header().Set("Cache-Control", "no-cache")
+	http.ServeFile(w, r, iconPath)
 }
 
 func isSafeID(id string) bool {

@@ -70,10 +70,10 @@ export function ProfileView({
   return (
     <div className="space-y-8 px-8 py-6 pb-16">
       {/* Steam-style profile header card */}
-      <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#1b2838] via-[#141c26] to-[#0e141b] p-7">
+      <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[var(--steam-surface)] via-[var(--steam-bg-elevated)] to-[var(--steam-bg)] p-7">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
           {/* Avatar + hover controls */}
-          <div className="group relative h-28 w-28 shrink-0 overflow-hidden rounded-2xl border-2 border-[#66c0f4]/50 bg-[#0e141b] shadow-xl">
+          <div className="group relative h-28 w-28 shrink-0 overflow-hidden rounded-2xl border-2 border-[var(--steam-accent)] bg-[var(--steam-bg)] shadow-xl">
             {profile?.avatarUrl ? (
               <img
                 src={`${profile.avatarUrl}?v=${encodeURIComponent(profile.updatedAt)}`}
@@ -82,13 +82,13 @@ export function ProfileView({
               />
             ) : (
               <div className="flex h-full w-full items-center justify-center">
-                <User className="h-12 w-12 text-[#66c0f4]/70" />
+                <User className="h-12 w-12 text-[var(--steam-accent)]" />
               </div>
             )}
             <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/60 opacity-0 transition group-hover:opacity-100">
               <button
                 onClick={onPickAvatar}
-                className="rounded-lg bg-[#1a9fff] p-2 text-white hover:bg-[#38aeff]"
+                className="rounded-lg bg-[var(--steam-accent-strong)] p-2 text-white hover:brightness-110"
                 title="Change avatar"
               >
                 <Camera className="h-4 w-4" />
@@ -113,7 +113,7 @@ export function ProfileView({
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   maxLength={60}
-                  className="w-full rounded-lg border border-white/15 bg-[#0e141b] px-3 py-2 text-lg font-semibold text-white focus:border-[#66c0f4]"
+                  className="w-full rounded-lg border border-white/15 bg-[var(--steam-bg)] px-3 py-2 text-lg font-semibold text-white focus:border-[var(--steam-accent)]"
                 />
                 <textarea
                   rows={2}
@@ -121,12 +121,12 @@ export function ProfileView({
                   onChange={(e) => setBio(e.target.value)}
                   maxLength={400}
                   placeholder="Short bio..."
-                  className="w-full resize-none rounded-lg border border-white/15 bg-[#0e141b] px-3 py-2 text-sm text-[#cbd6e2] focus:border-[#66c0f4]"
+                  className="w-full resize-none rounded-lg border border-white/15 bg-[var(--steam-bg)] px-3 py-2 text-sm text-[#cbd6e2] focus:border-[var(--steam-accent)]"
                 />
                 <div className="flex gap-2">
                   <button
                     type="submit"
-                    className="rounded-lg bg-[#1a9fff] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#38aeff]"
+                    className="rounded-lg bg-[var(--steam-accent-strong)] px-4 py-1.5 text-xs font-semibold text-white hover:brightness-110"
                   >
                     Save
                   </button>
@@ -147,7 +147,7 @@ export function ProfileView({
                   </h1>
                   <button
                     onClick={() => setEditing(true)}
-                    className="rounded-lg border border-white/12 bg-[#1f2c3a] px-3 py-1 text-xs font-medium text-[#cbd6e2] transition hover:border-[#66c0f4]/60 hover:text-white"
+                    className="rounded-lg border border-white/12 bg-[var(--steam-surface)] px-3 py-1 text-xs font-medium text-[#cbd6e2] transition hover:border-[var(--steam-accent)] hover:text-white"
                   >
                     Edit Profile
                   </button>
@@ -172,9 +172,9 @@ export function ProfileView({
                 const path = await onExportBackup()
                 if (path) setBackupMsg(`Exported backup to ${path}`)
               }}
-              className="flex items-center justify-center gap-2 rounded-lg border border-white/12 bg-[#1f2c3a] px-3.5 py-2 text-xs font-medium text-white transition hover:border-[#66c0f4]/60"
+              className="flex items-center justify-center gap-2 rounded-lg border border-white/12 bg-[var(--steam-surface)] px-3.5 py-2 text-xs font-medium text-white transition hover:border-[var(--steam-accent)]"
             >
-              <Download className="h-3.5 w-3.5 text-[#66c0f4]" />
+              <Download className="h-3.5 w-3.5 text-[var(--steam-accent)]" />
               Export JSON Backup
             </button>
             <button
@@ -184,7 +184,7 @@ export function ProfileView({
                   setBackupMsg(`Restored annotations for ${count} matched book(s)`)
                 }
               }}
-              className="flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-[#0e141b] px-3.5 py-2 text-xs font-medium text-[#cbd6e2] transition hover:border-white/25 hover:text-white"
+              className="flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-[var(--steam-bg)] px-3.5 py-2 text-xs font-medium text-[#cbd6e2] transition hover:border-white/25 hover:text-white"
             >
               <Upload className="h-3.5 w-3.5 text-[#93a4b8]" />
               Import JSON Backup
@@ -224,7 +224,7 @@ export function ProfileView({
         </div>
 
         {reviewedItems.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-white/12 bg-[#141c26]/60 py-12 text-center text-sm text-[#627386]">
+          <div className="rounded-2xl border border-dashed border-white/12 bg-[var(--steam-bg-elevated)]/60 py-12 text-center text-sm text-[#627386]">
             No reviews yet. Open any book to add a rating and short review.
           </div>
         ) : (
@@ -233,9 +233,9 @@ export function ProfileView({
               <button
                 key={it.id}
                 onClick={() => onOpenDetail(it)}
-                className="steam-card flex gap-4 rounded-xl border border-white/10 bg-[#141c26] p-4 text-left"
+                className="steam-card flex gap-4 rounded-xl border border-white/10 bg-[var(--steam-bg-elevated)] p-4 text-left"
               >
-                <div className="h-24 w-16 shrink-0 overflow-hidden rounded-lg bg-[#0e141b]">
+                <div className="h-24 w-16 shrink-0 overflow-hidden rounded-lg bg-[var(--steam-bg)]">
                   {it.coverUrl ? (
                     <img
                       src={`${it.coverUrl}?v=${encodeURIComponent(it.updatedAt)}`}
@@ -290,7 +290,7 @@ export function ProfileView({
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-[#141c26] p-4">
+    <div className="rounded-xl border border-white/10 bg-[var(--steam-bg-elevated)] p-4">
       <p className="text-2xl font-bold text-white">{value}</p>
       <p className="mt-0.5 text-xs text-[#93a4b8]">{label}</p>
     </div>

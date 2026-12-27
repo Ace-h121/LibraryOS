@@ -50,7 +50,16 @@ func main() {
 	// 4. Construct bound backend services with native OS dialog hooks.
 	//    Passing hooks keeps the service packages free of GUI dependencies so
 	//    they can be unit-tested cleanly without launching a window.
-	settingsSvc := settings.NewService(conn)
+	settingsSvc := settings.NewService(conn, appPaths.Avatar, settings.DialogHooks{
+		PickImage: func() (string, error) {
+			return app.Dialog.OpenFile().
+				SetTitle("Choose Top-Left Brand Icon").
+				CanChooseFiles(true).
+				CanChooseDirectories(false).
+				AddFilter("Images", "*.jpg;*.jpeg;*.png;*.webp;*.gif;*.svg").
+				PromptForSingleSelection()
+		},
+	})
 
 	librarySvc := library.NewService(conn, appPaths, library.DialogHooks{
 		PickFiles: func() ([]string, error) {

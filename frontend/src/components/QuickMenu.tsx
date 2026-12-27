@@ -37,7 +37,7 @@ export function QuickMenu({
       onClick={onClose}
     >
       <aside
-        className="flex h-full w-80 flex-col border-l border-white/10 bg-[#121923]/98 shadow-2xl"
+        className="flex h-full w-80 flex-col border-l border-white/10 bg-[var(--steam-bg-elevated)]/98 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-white/8 px-5 py-4">
@@ -108,9 +108,9 @@ export function QuickMenu({
           </div>
 
           {/* Keyboard hints */}
-          <div className="space-y-2 rounded-xl border border-white/8 bg-[#0e141b] p-4">
+          <div className="space-y-2 rounded-xl border border-white/8 bg-[var(--steam-bg)] p-4">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#93a4b8]">
-              <Keyboard className="h-3.5 w-3.5 text-[#66c0f4]" />
+              <Keyboard className="h-3.5 w-3.5 text-[var(--steam-accent)]" />
               Shortcuts
             </div>
             <ShortcutRow keys="/" desc="Focus library search" />
@@ -126,7 +126,7 @@ export function QuickMenu({
 
 function StatTile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-white/8 bg-[#18222e] p-3">
+    <div className="rounded-xl border border-white/8 bg-[var(--steam-bg-elevated)] p-3">
       <p className="text-xl font-bold text-white">{value}</p>
       <p className="text-[11px] text-[#93a4b8]">{label}</p>
     </div>
@@ -145,9 +145,9 @@ function QuickAction({
   return (
     <button
       onClick={onClick}
-      className="flex w-full items-center gap-3 rounded-lg border border-white/8 bg-[#18222e] px-3.5 py-2.5 text-left text-sm text-[#e6edf5] transition hover:border-[#66c0f4]/50 hover:bg-[#1f2d3d]"
+      className="flex w-full items-center gap-3 rounded-lg border border-white/8 bg-[var(--steam-bg-elevated)] px-3.5 py-2.5 text-left text-sm text-[#e6edf5] transition hover:border-[var(--steam-accent)] hover:brightness-115"
     >
-      <Icon className="h-4 w-4 text-[#66c0f4]" />
+      <Icon className="h-4 w-4 text-[var(--steam-accent)]" />
       <span>{label}</span>
     </button>
   )
@@ -157,7 +157,7 @@ function ShortcutRow({ keys, desc }: { keys: string; desc: string }) {
   return (
     <div className="flex items-center justify-between text-xs">
       <span className="text-[#93a4b8]">{desc}</span>
-      <kbd className="rounded border border-white/15 bg-[#1b2838] px-1.5 py-0.5 font-mono text-[10px] text-[#e6edf5]">
+      <kbd className="rounded border border-white/15 bg-[var(--steam-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[#e6edf5]">
         {keys}
       </kbd>
     </div>

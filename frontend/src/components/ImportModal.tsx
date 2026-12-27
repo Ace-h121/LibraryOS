@@ -52,7 +52,7 @@ export function ImportModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-white/12 bg-[#161f29] shadow-2xl"
+        className="w-full max-w-lg rounded-2xl border border-white/12 bg-[var(--steam-bg-elevated)] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-white/8 px-6 py-4">
@@ -78,12 +78,12 @@ export function ImportModal({
               onClick={() => setCopyToManaged(false)}
               className={`flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition ${
                 !copyToManaged
-                  ? 'border-[#66c0f4] bg-[#66c0f4]/12 text-white'
-                  : 'border-white/10 bg-[#0e141b] text-[#93a4b8] hover:border-white/25'
+                  ? 'border-[var(--steam-accent)] bg-[var(--steam-accent-soft)] text-white'
+                  : 'border-white/10 bg-[var(--steam-bg)] text-[#93a4b8] hover:border-white/25'
               }`}
             >
               <Link2
-                className={`h-4 w-4 ${!copyToManaged ? 'text-[#66c0f4]' : ''}`}
+                className={`h-4 w-4 ${!copyToManaged ? 'text-[var(--steam-accent)]' : ''}`}
               />
               <span className="text-sm font-medium">Reference in-place</span>
               <span className="text-xs text-[#93a4b8]">
@@ -96,12 +96,12 @@ export function ImportModal({
               onClick={() => setCopyToManaged(true)}
               className={`flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition ${
                 copyToManaged
-                  ? 'border-[#66c0f4] bg-[#66c0f4]/12 text-white'
-                  : 'border-white/10 bg-[#0e141b] text-[#93a4b8] hover:border-white/25'
+                  ? 'border-[var(--steam-accent)] bg-[var(--steam-accent-soft)] text-white'
+                  : 'border-white/10 bg-[var(--steam-bg)] text-[#93a4b8] hover:border-white/25'
               }`}
             >
               <Copy
-                className={`h-4 w-4 ${copyToManaged ? 'text-[#66c0f4]' : ''}`}
+                className={`h-4 w-4 ${copyToManaged ? 'text-[var(--steam-accent)]' : ''}`}
               />
               <span className="text-sm font-medium">Copy to library</span>
               <span className="text-xs text-[#93a4b8]">
@@ -115,12 +115,12 @@ export function ImportModal({
             <button
               disabled={busy !== null}
               onClick={() => runAction('files', () => onPickFiles(copyToManaged))}
-              className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-[#1e2a38] px-4 py-3 text-left text-sm font-medium text-white transition hover:border-[#66c0f4]/60 hover:bg-[#243447] disabled:opacity-50"
+              className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-[var(--steam-surface)] px-4 py-3 text-left text-sm font-medium text-white transition hover:border-[var(--steam-accent)] hover:brightness-115 disabled:opacity-50"
             >
               {busy === 'files' ? (
-                <Loader2 className="h-5 w-5 animate-spin text-[#66c0f4]" />
+                <Loader2 className="h-5 w-5 animate-spin text-[var(--steam-accent)]" />
               ) : (
-                <FilePlus2 className="h-5 w-5 text-[#66c0f4]" />
+                <FilePlus2 className="h-5 w-5 text-[var(--steam-accent)]" />
               )}
               <div className="flex-1">
                 <p>Select Book Files</p>
@@ -133,7 +133,7 @@ export function ImportModal({
             <button
               disabled={busy !== null}
               onClick={() => runAction('folder', onAddWatchedFolder)}
-              className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-[#1e2a38] px-4 py-3 text-left text-sm font-medium text-white transition hover:border-[#66c0f4]/60 hover:bg-[#243447] disabled:opacity-50"
+              className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-[var(--steam-surface)] px-4 py-3 text-left text-sm font-medium text-white transition hover:border-[var(--steam-accent)] hover:brightness-115 disabled:opacity-50"
             >
               {busy === 'folder' ? (
                 <Loader2 className="h-5 w-5 animate-spin text-emerald-400" />
@@ -151,7 +151,7 @@ export function ImportModal({
             <button
               disabled={busy !== null}
               onClick={() => runAction('scan', onScanAll)}
-              className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-[#0e141b] px-4 py-2.5 text-left text-sm font-medium text-[#cbd6e2] transition hover:border-white/25 hover:text-white disabled:opacity-50"
+              className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-[var(--steam-bg)] px-4 py-2.5 text-left text-sm font-medium text-[#cbd6e2] transition hover:border-white/25 hover:text-white disabled:opacity-50"
             >
               {busy === 'scan' ? (
                 <Loader2 className="h-4 w-4 animate-spin text-[#93a4b8]" />

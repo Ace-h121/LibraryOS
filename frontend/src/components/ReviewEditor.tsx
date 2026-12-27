@@ -68,7 +68,7 @@ export function ReviewEditor({ item, onSave }: ReviewEditorProps) {
   }
 
   return (
-    <div className="space-y-4 rounded-xl border border-white/10 bg-[#141c26] p-5">
+    <div className="space-y-4 rounded-xl border border-white/10 bg-[var(--steam-bg-elevated)] p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold uppercase tracking-wider text-[#93a4b8]">
@@ -94,7 +94,7 @@ export function ReviewEditor({ item, onSave }: ReviewEditorProps) {
                 className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
                   active
                     ? meta.className
-                    : 'border-white/10 bg-[#0e141b] text-[#93a4b8] hover:border-white/25 hover:text-white'
+                    : 'border-white/10 bg-[var(--steam-bg)] text-[#93a4b8] hover:border-white/25 hover:text-white'
                 }`}
               >
                 {meta.label}
@@ -128,7 +128,7 @@ export function ReviewEditor({ item, onSave }: ReviewEditorProps) {
           onChange={(e) => setReviewText(e.target.value.slice(0, MAX_REVIEW_CHARS))}
           rows={4}
           placeholder="Write a short note or review for your profile..."
-          className="steam-scroll w-full resize-none rounded-lg border border-white/10 bg-[#0e141b] p-3 text-sm leading-relaxed text-[#e6edf5] placeholder-[#627386] transition focus:border-[#66c0f4]/70"
+          className="steam-scroll w-full resize-none rounded-lg border border-white/10 bg-[var(--steam-bg)] p-3 text-sm leading-relaxed text-[#e6edf5] placeholder-[#627386] transition focus:border-[var(--steam-accent)]"
         />
         <div className="mt-1.5 flex items-center justify-between text-xs">
           <span className={remaining < 100 ? 'text-amber-300' : 'text-[#627386]'}>
@@ -149,7 +149,7 @@ export function ReviewEditor({ item, onSave }: ReviewEditorProps) {
           type="button"
           onClick={handleSave}
           disabled={saving || !isDirty}
-          className="flex items-center gap-2 rounded-lg bg-[#1a9fff] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#38aeff] disabled:cursor-not-allowed disabled:opacity-45"
+          className="flex items-center gap-2 rounded-lg bg-[var(--steam-accent-strong)] px-4 py-2 text-sm font-medium text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
         >
           {saving && <Loader2 className="h-4 w-4 animate-spin" />}
           <span>{saving ? 'Saving...' : 'Save Review'}</span>

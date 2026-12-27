@@ -1,34 +1,56 @@
 import { AlertTriangle, BookOpen, Star } from 'lucide-react'
 import { formatBadgeClass, placeholderGradient } from '../lib/format'
+import {
+  cardFooterClasses,
+  carouselCardWidthPx,
+  DEFAULT_APPEARANCE,
+  type AppearancePrefs,
+} from '../lib/theme'
 import type { Item } from '../types/models'
 
 interface BookCardProps {
   item: Item
   onOpen: (item: Item) => void
   onHover?: (item: Item) => void
-  /** Fixed width for horizontal carousels; grid mode lets CSS control width. */
+  /** Fixed pixel width for horizontal carousels & previews; grid mode fills its column. */
   compact?: boolean
+  appearance?: AppearancePrefs
 }
 
 /**
- * SteamOS-style vertical cover card.
- * Shows the book cover (or deterministic styled fallback), format pill,
- * optional star rating, missing-file badge, and a slim reading progress bar.
+ * SteamOS-style vertical cover card driven by the active AppearancePrefs:
+ * respects theme surface color, accent glow, corner radius, density, and overlay toggles.
  */
-export function BookCard({ item, onOpen, onHover, compact = false }: BookCardProps) {
-  const showProgress = item.progressPct > 0 && item.status !== 'unstarted'
+export function BookCard({
+  item,
+  onOpen,
+  onHover,
+  compact = false,
+  appearance = DEFAULT_APPEARANCE,
+}: BookCardProps) {
+  const showProgress =
+    appearance.showProgressBars &&
+    item.progressPct > 0 &&
+    item.status !== 'unstarted'
+  const footer = cardFooterClasses(appearance.cardDensity)
 
   return (
     <button
+      type="button"
       onClick={() => onOpen(item)}
       onMouseEnter={() => onHover?.(item)}
       onFocus={() => onHover?.(item)}
-      className={`steam-card group relative flex flex-col overflow-hidden rounded-xl border border-white/10 bg-[#171d25] text-left ${
-        compact ? 'w-[172px] shrink-0 sm:w-[186px]' : 'w-full'
+      style={
+        compact
+          ? { width: `${carouselCardWidthPx(appearance.cardDensity)}px` }
+          : undefined
+      }
+      className={`steam-card group relative flex flex-col overflow-hidden border border-white/10 bg-[var(--steam-bg-elevated)] text-left ${
+        compact ? 'shrink-0' : 'w-full'
       }`}
     >
       {/* 2:3 book cover frame */}
-      <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#0e141b]">
+      <div className="relative aspect-[2/3] w-full overflow-hidden bg-[var(--steam-bg)]">
         {item.coverUrl ? (
           <img
             src={`${item.coverUrl}?v=${encodeURIComponent(item.updatedAt)}`}
@@ -56,15 +78,19 @@ export function BookCard({ item, onOpen, onHover, compact = false }: BookCardPro
           </div>
         )}
 
-        {/* Top badges: format on the left, rating or missing indicator on the right */}
+        {/* Top badges: optional format pill + rating or missing warning */}
         <div className="pointer-events-none absolute inset-x-2 top-2 flex items-center justify-between gap-1">
-          <span
-            className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm ${formatBadgeClass(
-              item.format,
-            )}`}
-          >
-            {item.format}
-          </span>
+          {appearance.showFormatBadges ? (
+            <span
+              className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm ${formatBadgeClass(
+                item.format,
+              )}`}
+            >
+              {item.format}
+            </span>
+          ) : (
+            <span />
+          )}
 
           {item.missing ? (
             <span
@@ -74,7 +100,7 @@ export function BookCard({ item, onOpen, onHover, compact = false }: BookCardPro
               <AlertTriangle className="h-2.5 w-2.5" />
               Missing
             </span>
-          ) : item.rating !== null ? (
+          ) : appearance.showRatingsOnCards && item.rating !== null ? (
             <span className="flex items-center gap-0.5 rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300 backdrop-blur-sm">
               <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
               {item.rating.toFixed(1)}
@@ -82,25 +108,29 @@ export function BookCard({ item, onOpen, onHover, compact = false }: BookCardPro
           ) : null}
         </div>
 
-        {/* Bottom reading progress bar (matches Steam library download/progress bars) */}
+        {/* Bottom reading progress bar */}
         {showProgress && (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-black/60">
             <div
-              className={`h-full transition-all ${
-                item.status === 'finished' ? 'bg-emerald-400' : 'bg-[#66c0f4]'
-              }`}
-              style={{ width: `${Math.min(100, item.progressPct)}%` }}
+              className="h-full transition-all"
+              style={{
+                width: `${Math.min(100, item.progressPct)}%`,
+                backgroundColor:
+                  item.status === 'finished' ? '#34d399' : 'var(--steam-accent)',
+              }}
             />
           </div>
         )}
       </div>
 
-      {/* Concise card footer with title & author */}
-      <div className="flex flex-1 flex-col justify-between gap-0.5 px-3 py-2.5">
-        <p className="line-clamp-1 text-sm font-medium text-[#e6edf5] group-hover:text-white">
+      {/* Density-scaled card footer with title & author */}
+      <div className={`flex flex-1 flex-col justify-between gap-0.5 ${footer.pad}`}>
+        <p
+          className={`line-clamp-1 font-medium text-[#e6edf5] group-hover:text-white ${footer.title}`}
+        >
           {item.title}
         </p>
-        <p className="line-clamp-1 text-xs text-[#93a4b8]">
+        <p className={`line-clamp-1 text-[#93a4b8] ${footer.author}`}>
           {item.author || 'Unknown author'}
         </p>
       </div>

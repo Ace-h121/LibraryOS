@@ -67,7 +67,7 @@ export function ItemDetailView({
   return (
     <div className="pb-16">
       {/* Hero Banner */}
-      <div className="relative overflow-hidden border-b border-white/8 bg-[#121a24]">
+      <div className="relative overflow-hidden border-b border-white/8 bg-[var(--steam-bg)]">
         {item.coverUrl ? (
           <img
             src={`${item.coverUrl}?v=${encodeURIComponent(item.updatedAt)}`}
@@ -82,7 +82,7 @@ export function ItemDetailView({
             )}`}
           />
         )}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0e141b] via-[#0e141b]/70 to-[#0e141b]/30" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[var(--steam-bg)] via-[var(--steam-bg)]/70 to-[var(--steam-bg)]/30" />
 
         <div className="relative z-10 px-8 pt-6 pb-8">
           <button
@@ -95,7 +95,7 @@ export function ItemDetailView({
 
           <div className="flex flex-col gap-7 sm:flex-row sm:items-end">
             {/* Cover */}
-            <div className="h-[250px] w-[168px] shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#171d25] shadow-2xl">
+            <div className="h-[250px] w-[168px] shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[var(--steam-bg-elevated)] shadow-2xl">
               {item.coverUrl ? (
                 <img
                   src={`${item.coverUrl}?v=${encodeURIComponent(item.updatedAt)}`}
@@ -131,7 +131,7 @@ export function ItemDetailView({
                 </span>
                 <span className="inline-flex items-center gap-1 rounded border border-white/10 bg-black/40 px-2 py-0.5 text-[11px] text-[#cbd6e2]">
                   {item.storageMode === 'managed' ? (
-                    <HardDrive className="h-3 w-3 text-[#66c0f4]" />
+                    <HardDrive className="h-3 w-3 text-[var(--steam-accent)]" />
                   ) : (
                     <Link2 className="h-3 w-3 text-[#93a4b8]" />
                   )}
@@ -160,7 +160,7 @@ export function ItemDetailView({
                       className={`h-full rounded-full ${
                         item.status === 'finished'
                           ? 'bg-emerald-400'
-                          : 'bg-[#66c0f4]'
+                          : 'bg-[var(--steam-accent)]'
                       }`}
                       style={{ width: `${Math.min(100, item.progressPct)}%` }}
                     />
@@ -176,7 +176,7 @@ export function ItemDetailView({
                 {canReadBuiltin && !item.missing && (
                   <button
                     onClick={() => onRead(item)}
-                    className="flex items-center gap-2 rounded-lg bg-[#5ba32b] px-6 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:bg-[#6ec235]"
+                    className="theme-btn-action flex items-center gap-2 rounded-lg px-6 py-2.5 text-sm font-semibold shadow-lg"
                   >
                     <BookOpen className="h-4.5 w-4.5" />
                     {isResume
@@ -190,8 +190,8 @@ export function ItemDetailView({
                   onClick={() => onOpenExternally(item)}
                   className={`flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition disabled:opacity-40 ${
                     canReadBuiltin
-                      ? 'border border-white/12 bg-[#1f2c3a]/90 text-[#e6edf5] hover:border-[#66c0f4]/60 hover:bg-[#27384a]'
-                      : 'bg-[#5ba32b] font-semibold text-white hover:bg-[#6ec235]'
+                      ? 'border border-white/12 bg-[var(--steam-surface)]/90 text-[#e6edf5] hover:border-[var(--steam-accent)]'
+                      : 'theme-btn-action font-semibold'
                   }`}
                 >
                   <ExternalLink className="h-4 w-4" />
@@ -200,15 +200,15 @@ export function ItemDetailView({
 
                 <button
                   onClick={() => setEditingMeta(true)}
-                  className="flex items-center gap-2 rounded-lg border border-white/12 bg-[#1f2c3a]/90 px-3.5 py-2.5 text-sm text-[#e6edf5] transition hover:border-[#66c0f4]/60"
+                  className="flex items-center gap-2 rounded-lg border border-white/12 bg-[var(--steam-surface)]/90 px-3.5 py-2.5 text-sm text-[#e6edf5] transition hover:border-[var(--steam-accent)]"
                 >
-                  <Edit3 className="h-4 w-4 text-[#66c0f4]" />
+                  <Edit3 className="h-4 w-4 text-[var(--steam-accent)]" />
                   Edit Info
                 </button>
 
                 <button
                   onClick={() => setConfirmDelete(true)}
-                  className="rounded-lg border border-white/10 bg-[#1f2c3a]/60 p-2.5 text-[#93a4b8] transition hover:border-rose-500/50 hover:bg-rose-950/60 hover:text-rose-200"
+                  className="rounded-lg border border-white/10 bg-[var(--steam-surface)]/60 p-2.5 text-[#93a4b8] transition hover:border-rose-500/50 hover:bg-rose-950/60 hover:text-rose-200"
                   title="Remove from library"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -225,7 +225,7 @@ export function ItemDetailView({
         <div className="space-y-6 lg:col-span-2">
           <ReviewEditor item={item} onSave={onSaveReview} />
 
-          <div className="rounded-xl border border-white/10 bg-[#141c26] p-5">
+          <div className="rounded-xl border border-white/10 bg-[var(--steam-bg-elevated)] p-5">
             <h3 className="text-sm font-semibold uppercase tracking-wider text-[#93a4b8]">
               Description
             </h3>
@@ -237,7 +237,7 @@ export function ItemDetailView({
                 {item.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-full border border-white/10 bg-[#1b2838] px-2.5 py-0.5 text-xs text-[#9ec7e6]"
+                    className="rounded-full border border-white/10 bg-[var(--steam-surface)] px-2.5 py-0.5 text-xs text-[var(--steam-accent)]"
                   >
                     {tag}
                   </span>
@@ -250,9 +250,9 @@ export function ItemDetailView({
         {/* Right column: Collections + File details */}
         <div className="space-y-6">
           {/* Collections assignment */}
-          <div className="rounded-xl border border-white/10 bg-[#141c26] p-5">
+          <div className="rounded-xl border border-white/10 bg-[var(--steam-bg-elevated)] p-5">
             <div className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-[#93a4b8]">
-              <FolderPlus className="h-4 w-4 text-[#66c0f4]" />
+              <FolderPlus className="h-4 w-4 text-[var(--steam-accent)]" />
               Collections
             </div>
             {collections.length === 0 ? (
@@ -269,8 +269,8 @@ export function ItemDetailView({
                       onClick={() => onToggleCollection(item.id, col.id)}
                       className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
                         assigned
-                          ? 'border-[#66c0f4] bg-[#66c0f4]/20 text-white'
-                          : 'border-white/10 bg-[#0e141b] text-[#93a4b8] hover:border-white/25 hover:text-white'
+                          ? 'border-[var(--steam-accent)] bg-[var(--steam-accent-soft)] text-white'
+                          : 'border-white/10 bg-[var(--steam-bg)] text-[#93a4b8] hover:border-white/25 hover:text-white'
                       }`}
                     >
                       {assigned ? '✓ ' : '+ '}
@@ -283,7 +283,7 @@ export function ItemDetailView({
           </div>
 
           {/* Technical / File Details */}
-          <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#141c26] p-5 text-xs">
+          <div className="space-y-2.5 rounded-xl border border-white/10 bg-[var(--steam-bg-elevated)] p-5 text-xs">
             <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-[#93a4b8]">
               Book Info
             </h3>
@@ -311,7 +311,7 @@ export function ItemDetailView({
             />
             <div className="pt-2">
               <p className="text-[#627386]">Path</p>
-              <p className="mt-0.5 break-all rounded bg-[#0e141b] px-2 py-1.5 font-mono text-[11px] text-[#93a4b8]">
+              <p className="mt-0.5 break-all rounded bg-[var(--steam-bg)] px-2 py-1.5 font-mono text-[11px] text-[#93a4b8]">
                 {item.filePath}
               </p>
             </div>
@@ -336,7 +336,7 @@ export function ItemDetailView({
           onClick={() => setConfirmDelete(false)}
         >
           <div
-            className="w-full max-w-md space-y-4 rounded-2xl border border-white/12 bg-[#161f29] p-6 shadow-2xl"
+            className="w-full max-w-md space-y-4 rounded-2xl border border-white/12 bg-[var(--steam-bg-elevated)] p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="text-lg font-semibold text-white">

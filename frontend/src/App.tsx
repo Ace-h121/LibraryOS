@@ -1,9 +1,15 @@
 import { BookPlus } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ImportModal } from './components/ImportModal'
 import { QuickMenu } from './components/QuickMenu'
 import { TopBar } from './components/TopBar'
 import { libraryApi, onWailsEvent, profileApi, settingsApi } from './lib/api'
+import {
+  appearanceToSettings,
+  applyAppearanceToDOM,
+  parseAppearance,
+  type AppearancePrefs,
+} from './lib/theme'
 import { ReaderShell } from './reader/ReaderShell'
 import {
   BUILTIN_FORMATS,
@@ -170,6 +176,12 @@ export default function App() {
   const selectedItem = items.find((it) => it.id === selectedItemId) ?? null
   const readingItem = items.find((it) => it.id === readingItemId) ?? null
 
+  // Derive and apply live theme colors, density, corner radius, and branding from settings.
+  const appearance = useMemo(() => parseAppearance(settings), [settings])
+  useEffect(() => {
+    applyAppearanceToDOM(appearance)
+  }, [appearance])
+
   const readerPrefs: ReaderPrefs = {
     theme: ((settings.reader_theme as ReaderTheme) || 'dark') as ReaderTheme,
     fontSize: Number.parseInt(settings.reader_font_size || '18', 10) || 18,
@@ -241,6 +253,29 @@ export default function App() {
     await settingsApi.set(key, value)
   }
 
+  const handleUpdateAppearance = async (next: AppearancePrefs) => {
+    const patch = appearanceToSettings(next)
+    // Apply optimistically so color pickers and toggles feel instantaneous.
+    setSettings((prev) => ({ ...prev, ...patch }))
+    await settingsApi.setMany(patch)
+  }
+
+  const handleUploadBrandIcon = async () => {
+    try {
+      const updated = await settingsApi.pickAndSetBrandIcon()
+      setSettings(updated)
+      showToast('Top-left icon updated')
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to update icon', 'error')
+    }
+  }
+
+  const handleClearBrandIcon = async () => {
+    const updated = await settingsApi.clearBrandIcon('book')
+    setSettings(updated)
+    showToast('Reverted to built-in icon')
+  }
+
   const handleRescanAll = async () => {
     try {
       const res = await libraryApi.scanAllWatchedFolders()
@@ -258,7 +293,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-[#0e141b] text-[#e6edf5]">
+    <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--steam-bg)] text-[#e6edf5]">
       <TopBar
         activeView={view}
         onNavigate={navigate}
@@ -266,6 +301,7 @@ export default function App() {
         onSearchChange={setSearch}
         searchInputRef={searchInputRef}
         profile={profile}
+        appearance={appearance}
         onOpenImport={() => setImportOpen(true)}
         onOpenQuickMenu={() => setQuickMenuOpen(true)}
       />
@@ -273,11 +309,12 @@ export default function App() {
       <main className="steam-scroll relative flex-1 overflow-y-auto">
         {loading ? (
           <div className="flex h-full items-center justify-center text-sm text-[#93a4b8]">
-            Loading LibraryOS...
+            Loading {appearance.brandName || 'LibraryOS'}...
           </div>
         ) : view === 'home' ? (
           <HomeView
             items={items}
+            appearance={appearance}
             onOpenDetail={openDetail}
             onRead={openItemToRead}
             onOpenImport={() => setImportOpen(true)}
@@ -287,6 +324,7 @@ export default function App() {
           <LibraryView
             items={items}
             collections={collections}
+            appearance={appearance}
             search={search}
             onClearSearch={() => setSearch('')}
             selectedCollectionId={selectedCollectionId}
@@ -365,8 +403,12 @@ export default function App() {
         ) : view === 'settings' ? (
           <SettingsView
             settings={settings}
+            appearance={appearance}
             watchedFolders={watchedFolders}
             onSaveSetting={handleSaveSetting}
+            onUpdateAppearance={handleUpdateAppearance}
+            onUploadBrandIcon={handleUploadBrandIcon}
+            onClearBrandIcon={handleClearBrandIcon}
             onAddWatchedFolder={async () => {
               const res = await libraryApi.pickAndAddWatchedFolder()
               await refreshAll()
@@ -385,6 +427,7 @@ export default function App() {
         ) : (
           <HomeView
             items={items}
+            appearance={appearance}
             onOpenDetail={openDetail}
             onRead={openItemToRead}
             onOpenImport={() => setImportOpen(true)}
@@ -464,9 +507,9 @@ export default function App() {
 
       {/* Drag-and-drop overlay */}
       {draggingFile && (
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center border-4 border-dashed border-[#66c0f4] bg-[#0e141b]/85 backdrop-blur-sm">
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center border-4 border-dashed border-[var(--steam-accent)] bg-[var(--steam-bg)]/85 backdrop-blur-sm">
           <div className="flex flex-col items-center gap-3 text-center">
-            <BookPlus className="h-12 w-12 text-[#66c0f4]" />
+            <BookPlus className="h-12 w-12 text-[var(--steam-accent)]" />
             <p className="text-xl font-bold text-white">Drop books to import</p>
             <p className="text-sm text-[#93a4b8]">
               Uses your default mode:{' '}
@@ -484,7 +527,7 @@ export default function App() {
           className={`fixed right-5 bottom-5 z-50 rounded-xl border px-4 py-2.5 text-sm shadow-2xl backdrop-blur-md ${
             toast.tone === 'error'
               ? 'border-rose-500/50 bg-rose-950/90 text-rose-100'
-              : 'border-[#66c0f4]/40 bg-[#18222e]/95 text-[#e6edf5]'
+              : 'border-[var(--steam-accent)] bg-[var(--steam-bg-elevated)]/95 text-[#e6edf5]'
           }`}
         >
           {toast.text}

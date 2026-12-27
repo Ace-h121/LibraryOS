@@ -25,7 +25,7 @@ export function HeroBanner({ item, onRead, onDetails }: HeroBannerProps) {
   const isResume = item.progressPct > 0 && item.progressPct < 100
 
   return (
-    <section className="relative flex min-h-[340px] w-full items-end overflow-hidden border-b border-white/8 bg-[#121a24]">
+    <section className="relative flex min-h-[340px] w-full items-end overflow-hidden border-b border-white/8 bg-[var(--steam-bg)]">
       {/* Blurred cover art backdrop */}
       {item.coverUrl ? (
         <img
@@ -43,14 +43,26 @@ export function HeroBanner({ item, onRead, onDetails }: HeroBannerProps) {
       )}
 
       {/* Multi-stop gradient scrim keeps white text razor-sharp regardless of cover colors */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0e141b] via-[#0e141b]/65 to-[#0e141b]/20" />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0e141b]/95 via-[#0e141b]/60 to-transparent" />
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(to top, var(--steam-bg), color-mix(in srgb, var(--steam-bg) 65%, transparent), color-mix(in srgb, var(--steam-bg) 20%, transparent))',
+        }}
+      />
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(to right, color-mix(in srgb, var(--steam-bg) 95%, transparent), color-mix(in srgb, var(--steam-bg) 55%, transparent), transparent)',
+        }}
+      />
 
       <div className="relative z-10 flex w-full max-w-6xl items-end gap-7 px-8 pt-10 pb-8">
         {/* Crisp foreground cover */}
         <button
           onClick={() => onDetails(item)}
-          className="steam-card hidden h-[210px] w-[140px] shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#171d25] shadow-2xl sm:block"
+          className="steam-card hidden h-[210px] w-[140px] shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[var(--steam-bg-elevated)] shadow-2xl sm:block"
         >
           {item.coverUrl ? (
             <img
@@ -120,7 +132,7 @@ export function HeroBanner({ item, onRead, onDetails }: HeroBannerProps) {
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15">
                 <div
                   className={`h-full rounded-full ${
-                    item.status === 'finished' ? 'bg-emerald-400' : 'bg-[#66c0f4]'
+                    item.status === 'finished' ? 'bg-emerald-400' : 'bg-[var(--steam-accent)]'
                   }`}
                   style={{ width: `${Math.min(100, item.progressPct)}%` }}
                 />
@@ -135,7 +147,7 @@ export function HeroBanner({ item, onRead, onDetails }: HeroBannerProps) {
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <button
               onClick={() => onRead(item)}
-              className="flex items-center gap-2 rounded-lg bg-[#5ba32b] px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-950/50 transition hover:bg-[#6ec235]"
+              className="theme-btn-action flex items-center gap-2 rounded-lg px-6 py-2.5 text-sm font-semibold shadow-lg"
             >
               {canReadBuiltin ? (
                 <BookOpen className="h-4.5 w-4.5" />
@@ -153,9 +165,9 @@ export function HeroBanner({ item, onRead, onDetails }: HeroBannerProps) {
 
             <button
               onClick={() => onDetails(item)}
-              className="flex items-center gap-2 rounded-lg border border-white/12 bg-[#1f2c3a]/90 px-4 py-2.5 text-sm font-medium text-[#e6edf5] transition hover:border-[#66c0f4]/60 hover:bg-[#27384a]"
+              className="flex items-center gap-2 rounded-lg border border-white/12 bg-[var(--steam-surface)]/90 px-4 py-2.5 text-sm font-medium text-[#e6edf5] transition hover:border-[var(--steam-accent)]"
             >
-              <Info className="h-4 w-4 text-[#66c0f4]" />
+              <Info className="h-4 w-4 text-[var(--steam-accent)]" />
               <span>Details & Review</span>
             </button>
           </div>

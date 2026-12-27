@@ -68,7 +68,7 @@ export function EditMetaModal({
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl overflow-hidden rounded-2xl border border-white/12 bg-[#161f29] shadow-2xl"
+        className="w-full max-w-xl overflow-hidden rounded-2xl border border-white/12 bg-[var(--steam-bg-elevated)] shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-white/8 px-6 py-4">
           <h2 className="text-lg font-semibold text-white">Edit Book Metadata</h2>
@@ -82,16 +82,16 @@ export function EditMetaModal({
         </div>
 
         <div className="steam-scroll max-h-[70vh] space-y-4 overflow-y-auto p-6">
-          <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#0e141b] p-3">
+          <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[var(--steam-bg)] p-3">
             <span className="text-xs text-[#93a4b8]">
               Replace cover artwork with a local image file
             </span>
             <button
               type="button"
               onClick={onPickCover}
-              className="flex items-center gap-1.5 rounded-lg bg-[#243447] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#2d4259]"
+              className="flex items-center gap-1.5 rounded-lg bg-[var(--steam-surface)] px-3 py-1.5 text-xs font-medium text-white transition hover:brightness-115"
             >
-              <ImagePlus className="h-3.5 w-3.5 text-[#66c0f4]" />
+              <ImagePlus className="h-3.5 w-3.5 text-[var(--steam-accent)]" />
               Choose Cover
             </button>
           </div>
@@ -102,7 +102,7 @@ export function EditMetaModal({
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full rounded-lg border border-white/10 bg-[#0e141b] px-3 py-2 text-sm text-white focus:border-[#66c0f4]/70"
+              className="w-full rounded-lg border border-white/10 bg-[var(--steam-bg)] px-3 py-2 text-sm text-white focus:border-[var(--steam-accent)]"
             />
           </label>
 
@@ -112,7 +112,7 @@ export function EditMetaModal({
               type="text"
               value={author}
               onChange={(e) => setAuthor(e.target.value)}
-              className="w-full rounded-lg border border-white/10 bg-[#0e141b] px-3 py-2 text-sm text-white focus:border-[#66c0f4]/70"
+              className="w-full rounded-lg border border-white/10 bg-[var(--steam-bg)] px-3 py-2 text-sm text-white focus:border-[var(--steam-accent)]"
             />
           </label>
 
@@ -124,7 +124,7 @@ export function EditMetaModal({
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full resize-none rounded-lg border border-white/10 bg-[#0e141b] px-3 py-2 text-sm text-white focus:border-[#66c0f4]/70"
+              className="w-full resize-none rounded-lg border border-white/10 bg-[var(--steam-bg)] px-3 py-2 text-sm text-white focus:border-[var(--steam-accent)]"
             />
           </label>
 
@@ -137,7 +137,7 @@ export function EditMetaModal({
                 type="text"
                 value={publisher}
                 onChange={(e) => setPublisher(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-[#0e141b] px-3 py-2 text-sm text-white focus:border-[#66c0f4]/70"
+                className="w-full rounded-lg border border-white/10 bg-[var(--steam-bg)] px-3 py-2 text-sm text-white focus:border-[var(--steam-accent)]"
               />
             </label>
             <label className="block space-y-1">
@@ -147,7 +147,7 @@ export function EditMetaModal({
                 value={publishedDate}
                 onChange={(e) => setPublishedDate(e.target.value)}
                 placeholder="2024"
-                className="w-full rounded-lg border border-white/10 bg-[#0e141b] px-3 py-2 text-sm text-white focus:border-[#66c0f4]/70"
+                className="w-full rounded-lg border border-white/10 bg-[var(--steam-bg)] px-3 py-2 text-sm text-white focus:border-[var(--steam-accent)]"
               />
             </label>
             <label className="block space-y-1">
@@ -159,7 +159,7 @@ export function EditMetaModal({
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
                 placeholder="en"
-                className="w-full rounded-lg border border-white/10 bg-[#0e141b] px-3 py-2 text-sm text-white focus:border-[#66c0f4]/70"
+                className="w-full rounded-lg border border-white/10 bg-[var(--steam-bg)] px-3 py-2 text-sm text-white focus:border-[var(--steam-accent)]"
               />
             </label>
           </div>
@@ -173,7 +173,7 @@ export function EditMetaModal({
               value={tagsText}
               onChange={(e) => setTagsText(e.target.value)}
               placeholder="sci-fi, classic, favorites"
-              className="w-full rounded-lg border border-white/10 bg-[#0e141b] px-3 py-2 text-sm text-white focus:border-[#66c0f4]/70"
+              className="w-full rounded-lg border border-white/10 bg-[var(--steam-bg)] px-3 py-2 text-sm text-white focus:border-[var(--steam-accent)]"
             />
           </label>
 
@@ -191,7 +191,7 @@ export function EditMetaModal({
           <button
             type="submit"
             disabled={saving}
-            className="flex items-center gap-2 rounded-lg bg-[#1a9fff] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#38aeff] disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg bg-[var(--steam-accent-strong)] px-4 py-2 text-sm font-medium text-white transition hover:brightness-110 disabled:opacity-50"
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
             Save Changes

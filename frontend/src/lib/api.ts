@@ -143,4 +143,8 @@ export const settingsApi = {
   set: (key: string, value: string) => call<void>(SETTINGS_SVC, 'Set', key, value),
   setMany: (values: Record<string, string>) =>
     call<void>(SETTINGS_SVC, 'SetMany', values),
+  pickAndSetBrandIcon: () =>
+    call<Record<string, string>>(SETTINGS_SVC, 'PickAndSetBrandIcon'),
+  clearBrandIcon: (fallbackKind: string) =>
+    call<Record<string, string>>(SETTINGS_SVC, 'ClearBrandIcon', fallbackKind),
 }

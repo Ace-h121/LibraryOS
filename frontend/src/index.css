@@ -1,23 +1,26 @@
 @import "tailwindcss";
 
 /*
- * SteamOS / Big Picture visual theme tokens.
- * All colors are defined as CSS custom properties so components stay cohesive
- * and match the dark slate + electric blue aesthetic without external font CDNs.
+ * Dynamic theme tokens.
+ * Default values match SteamOS Big Picture, and `applyAppearanceToDOM()` in
+ * `src/lib/theme.ts` overrides these on `:root` live whenever the user picks
+ * a preset, custom color, or card corner radius.
  */
 :root {
   --steam-bg: #0e141b;
   --steam-bg-elevated: #171d25;
   --steam-surface: #1b2838;
   --steam-surface-hover: #243447;
-  --steam-border: rgba(102, 192, 244, 0.14);
+  --steam-border: rgba(255, 255, 255, 0.1);
   --steam-accent: #66c0f4;
   --steam-accent-strong: #1a9fff;
+  --steam-accent-glow: rgba(102, 192, 244, 0.35);
+  --steam-accent-soft: rgba(102, 192, 244, 0.16);
   --steam-action: #5ba32b;
-  --steam-action-hover: #6ec235;
   --steam-text: #e6edf5;
   --steam-text-muted: #93a4b8;
   --steam-text-dim: #627386;
+  --steam-radius: 12px;
 }
 
 @layer base {
@@ -47,6 +50,12 @@
     outline: none;
   }
 
+  /* Keep native dropdown menus aligned with the user's custom theme colors */
+  select option {
+    background-color: var(--steam-bg-elevated);
+    color: var(--steam-text);
+  }
+
   button:focus-visible,
   a:focus-visible,
   select:focus-visible,
@@ -56,8 +65,9 @@
   }
 }
 
-/* Signature SteamOS glowing card hover/focus treatment */
+/* Signature glowing card hover/focus treatment driven by active accent tokens */
 .steam-card {
+  border-radius: var(--steam-radius);
   transition:
     transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
     box-shadow 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
@@ -67,15 +77,34 @@
 .steam-card:hover,
 .steam-card:focus-visible {
   transform: translateY(-4px) scale(1.03);
-  border-color: rgba(102, 192, 244, 0.85);
+  border-color: var(--steam-accent);
   box-shadow:
     0 14px 32px rgba(0, 0, 0, 0.55),
-    0 0 0 2px rgba(102, 192, 244, 0.75),
-    0 0 22px rgba(26, 159, 255, 0.28);
+    0 0 0 2px var(--steam-accent),
+    0 0 22px var(--steam-accent-glow);
   z-index: 10;
 }
 
-/* Subtle dark scrollbars for horizontal shelves and main viewport */
+/* Primary action buttons stay readable across custom accent colors */
+.theme-btn-accent {
+  background-color: var(--steam-accent-strong);
+  color: #ffffff;
+  transition: filter 150ms ease;
+}
+.theme-btn-accent:hover {
+  filter: brightness(1.12);
+}
+
+.theme-btn-action {
+  background-color: var(--steam-action);
+  color: #ffffff;
+  transition: filter 150ms ease;
+}
+.theme-btn-action:hover {
+  filter: brightness(1.12);
+}
+
+/* Subtle dark scrollbars tinted by the active accent on hover */
 .steam-scroll::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -91,7 +120,7 @@
 }
 
 .steam-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(102, 192, 244, 0.45);
+  background: var(--steam-accent);
 }
 
 /* Hide scrollbar for clean carousel rows while preserving scrollability */

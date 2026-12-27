@@ -1,5 +1,4 @@
 import {
-  BookOpen,
   FolderKanban,
   Home,
   Library,
@@ -10,7 +9,9 @@ import {
   User,
 } from 'lucide-react'
 import type { RefObject } from 'react'
+import type { AppearancePrefs } from '../lib/theme'
 import type { AppView, Profile } from '../types/models'
+import { BrandIcon } from './BrandIcon'
 
 interface TopBarProps {
   activeView: AppView
@@ -19,6 +20,7 @@ interface TopBarProps {
   onSearchChange: (value: string) => void
   searchInputRef: RefObject<HTMLInputElement | null>
   profile: Profile | null
+  appearance: AppearancePrefs
   onOpenImport: () => void
   onOpenQuickMenu: () => void
 }
@@ -32,8 +34,8 @@ const NAV_ITEMS: { id: AppView; label: string; icon: typeof Home }[] = [
 
 /**
  * Persistent SteamOS-inspired top navigation bar.
- * Displays primary section tabs on the left, instant search in the center,
- * and quick import/settings/profile controls on the right.
+ * Displays the customizable brand icon & title on the left, primary section
+ * tabs, instant search in the center, and import/settings/profile controls on the right.
  */
 export function TopBar({
   activeView,
@@ -42,29 +44,40 @@ export function TopBar({
   onSearchChange,
   searchInputRef,
   profile,
+  appearance,
   onOpenImport,
   onOpenQuickMenu,
 }: TopBarProps) {
+  const brandTitle = appearance.brandName || 'LibraryOS'
+
   return (
-    <header className="relative z-30 flex h-16 shrink-0 items-center justify-between border-b border-white/8 bg-[#10161e]/90 px-6 backdrop-blur-md">
-      {/* Brand + primary navigation tabs */}
+    <header className="relative z-30 flex h-16 shrink-0 items-center justify-between border-b border-white/8 bg-[var(--steam-bg-elevated)]/92 px-6 backdrop-blur-md">
+      {/* Customizable brand icon/title + primary navigation tabs */}
       <div className="flex items-center gap-6">
         <button
           onClick={() => onNavigate('home')}
           className="flex items-center gap-2.5 rounded-lg px-1 py-1 text-left transition hover:opacity-90"
-          title="LibraryOS Home"
+          title={`${brandTitle} Home`}
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#66c0f4] to-[#1a6fb5] shadow-md shadow-sky-900/50">
-            <BookOpen className="h-4.5 w-4.5 text-white" />
-          </div>
-          <span className="text-base font-semibold tracking-wide text-white">
-            Library<span className="text-[#66c0f4]">OS</span>
-          </span>
+          <BrandIcon
+            kind={appearance.brandIconKind}
+            updatedVersion={appearance.brandIconUpdated}
+            size="sm"
+          />
+          {brandTitle === 'LibraryOS' ? (
+            <span className="text-base font-semibold tracking-wide text-white">
+              Library<span className="text-[var(--steam-accent)]">OS</span>
+            </span>
+          ) : (
+            <span className="max-w-[160px] truncate text-base font-semibold tracking-wide text-white">
+              {brandTitle}
+            </span>
+          )}
         </button>
 
         <nav className="flex items-center gap-1" aria-label="Main navigation">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-            // Keep the Library tab highlighted while inspecting a specific book's detail page.
+            // Keep Library highlighted while viewing a specific book's detail page.
             const isActive =
               activeView === id || (activeView === 'detail' && id === 'library')
             return (
@@ -73,17 +86,18 @@ export function TopBar({
                 onClick={() => onNavigate(id)}
                 className={`relative flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition ${
                   isActive
-                    ? 'bg-[#213245] text-white shadow-inner'
+                    ? 'bg-[var(--steam-surface)] text-white shadow-inner'
                     : 'text-[#93a4b8] hover:bg-white/6 hover:text-white'
                 }`}
               >
                 <Icon
-                  className={`h-4 w-4 ${isActive ? 'text-[#66c0f4]' : ''}`}
+                  className={`h-4 w-4 ${
+                    isActive ? 'text-[var(--steam-accent)]' : ''
+                  }`}
                 />
                 <span>{label}</span>
-                {/* Signature underline indicator under the active SteamOS tab */}
                 {isActive && (
-                  <span className="absolute right-2.5 bottom-0 left-2.5 h-0.5 rounded-full bg-[#66c0f4]" />
+                  <span className="absolute right-2.5 bottom-0 left-2.5 h-0.5 rounded-full bg-[var(--steam-accent)]" />
                 )}
               </button>
             )
@@ -101,13 +115,12 @@ export function TopBar({
             value={search}
             onChange={(e) => {
               onSearchChange(e.target.value)
-              // Typing from outside Library automatically navigates to filtered Library results.
               if (activeView !== 'library' && e.target.value.trim().length > 0) {
                 onNavigate('library')
               }
             }}
             placeholder="Search books, authors, tags... (/)"
-            className="w-full rounded-full border border-white/10 bg-[#0b1016]/85 py-1.5 pr-4 pl-9 text-sm text-[#e6edf5] placeholder-[#627386] transition focus:border-[#66c0f4]/70 focus:bg-[#0e151f]"
+            className="w-full rounded-full border border-white/10 bg-[var(--steam-bg)]/90 py-1.5 pr-4 pl-9 text-sm text-[#e6edf5] placeholder-[#627386] transition focus:border-[var(--steam-accent)]"
           />
         </div>
       </div>
@@ -116,7 +129,7 @@ export function TopBar({
       <div className="flex items-center gap-2">
         <button
           onClick={onOpenImport}
-          className="flex items-center gap-1.5 rounded-lg bg-[#1a9fff] px-3.5 py-2 text-sm font-medium text-white shadow-sm shadow-sky-900/40 transition hover:bg-[#38aeff]"
+          className="theme-btn-accent flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium shadow-sm"
         >
           <Plus className="h-4 w-4" />
           <span className="hidden sm:inline">Add Books</span>
@@ -134,17 +147,17 @@ export function TopBar({
           onClick={() => onNavigate('settings')}
           className={`rounded-lg p-2 transition ${
             activeView === 'settings'
-              ? 'bg-[#213245] text-[#66c0f4]'
+              ? 'bg-[var(--steam-surface)] text-[var(--steam-accent)]'
               : 'text-[#93a4b8] hover:bg-white/8 hover:text-white'
           }`}
-          title="Settings"
+          title="Settings & Appearance"
         >
           <Settings className="h-4.5 w-4.5" />
         </button>
 
         <button
           onClick={() => onNavigate('profile')}
-          className="ml-1 flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-[#66c0f4]/40 bg-[#1b2838] transition hover:border-[#66c0f4]"
+          className="ml-1 flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-[var(--steam-accent)]/50 bg-[var(--steam-surface)] transition hover:border-[var(--steam-accent)]"
           title={profile?.displayName ?? 'Profile'}
         >
           {profile?.avatarUrl ? (
@@ -154,7 +167,7 @@ export function TopBar({
               className="h-full w-full object-cover"
             />
           ) : (
-            <User className="h-4 w-4 text-[#66c0f4]" />
+            <User className="h-4 w-4 text-[var(--steam-accent)]" />
           )}
         </button>
       </div>

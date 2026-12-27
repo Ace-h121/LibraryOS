@@ -2,11 +2,13 @@ import { ArrowUpDown, BookOpen, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { BookCard } from '../components/BookCard'
 import { STATUS_META } from '../lib/format'
+import { libraryGridStyle, type AppearancePrefs } from '../lib/theme'
 import type { Collection, Item, ReadingStatus } from '../types/models'
 
 interface LibraryViewProps {
   items: Item[]
   collections: Collection[]
+  appearance: AppearancePrefs
   search: string
   onClearSearch: () => void
   selectedCollectionId: string
@@ -32,6 +34,7 @@ const STATUS_FILTERS: ('all' | ReadingStatus)[] = [
 export function LibraryView({
   items,
   collections,
+  appearance,
   search,
   onClearSearch,
   selectedCollectionId,
@@ -129,7 +132,7 @@ export function LibraryView({
             <select
               value={selectedCollectionId}
               onChange={(e) => onSelectCollection(e.target.value)}
-              className="rounded-lg border border-white/10 bg-[#171d25] px-3 py-1.5 text-xs text-[#e6edf5] focus:border-[#66c0f4]/70"
+              className="rounded-lg border border-white/10 bg-[var(--steam-bg-elevated)] px-3 py-1.5 text-xs text-[#e6edf5] focus:border-[var(--steam-accent)]"
             >
               <option value="">All Collections</option>
               {collections.map((c) => (
@@ -149,7 +152,7 @@ export function LibraryView({
               // Default alphabetical sorts to ascending, date/rating/size to descending.
               setSortAsc(next === 'title' || next === 'author')
             }}
-            className="rounded-lg border border-white/10 bg-[#171d25] px-3 py-1.5 text-xs text-[#e6edf5] focus:border-[#66c0f4]/70"
+            className="rounded-lg border border-white/10 bg-[var(--steam-bg-elevated)] px-3 py-1.5 text-xs text-[#e6edf5] focus:border-[var(--steam-accent)]"
           >
             <option value="added">Sort: Recently Added</option>
             <option value="opened">Sort: Recently Read</option>
@@ -161,7 +164,7 @@ export function LibraryView({
 
           <button
             onClick={() => setSortAsc((prev) => !prev)}
-            className="flex items-center gap-1 rounded-lg border border-white/10 bg-[#171d25] px-2.5 py-1.5 text-xs text-[#93a4b8] transition hover:border-[#66c0f4]/50 hover:text-white"
+            className="flex items-center gap-1 rounded-lg border border-white/10 bg-[var(--steam-bg-elevated)] px-2.5 py-1.5 text-xs text-[#93a4b8] transition hover:border-[var(--steam-accent)] hover:text-white"
             title={sortAsc ? 'Ascending' : 'Descending'}
           >
             <ArrowUpDown className="h-3.5 w-3.5" />
@@ -180,8 +183,8 @@ export function LibraryView({
               onClick={() => setFormatFilter(fmt)}
               className={`rounded-full border px-3 py-1 text-xs font-medium uppercase tracking-wide transition ${
                 active
-                  ? 'border-[#66c0f4] bg-[#66c0f4]/20 text-[#66c0f4]'
-                  : 'border-white/10 bg-[#171d25] text-[#93a4b8] hover:border-white/25 hover:text-white'
+                  ? 'border-[var(--steam-accent)] bg-[var(--steam-accent-soft)] text-[var(--steam-accent)]'
+                  : 'border-white/10 bg-[var(--steam-bg-elevated)] text-[#93a4b8] hover:border-white/25 hover:text-white'
               }`}
             >
               {fmt === 'all' ? 'All Formats' : fmt}
@@ -201,9 +204,9 @@ export function LibraryView({
               className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                 active
                   ? st === 'all'
-                    ? 'border-[#66c0f4] bg-[#66c0f4]/20 text-[#66c0f4]'
+                    ? 'border-[var(--steam-accent)] bg-[var(--steam-accent-soft)] text-[var(--steam-accent)]'
                     : STATUS_META[st].className
-                  : 'border-white/10 bg-[#171d25] text-[#93a4b8] hover:border-white/25 hover:text-white'
+                  : 'border-white/10 bg-[var(--steam-bg-elevated)] text-[#93a4b8] hover:border-white/25 hover:text-white'
               }`}
             >
               {label}
@@ -229,7 +232,7 @@ export function LibraryView({
 
       {/* Responsive cover grid */}
       {filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/12 bg-[#141c26]/60 py-20 text-center">
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/12 bg-[var(--steam-bg-elevated)]/60 py-20 text-center">
           <BookOpen className="h-10 w-10 text-[#627386]" />
           <p className="mt-3 text-sm font-medium text-[#cbd6e2]">
             No books match the current filters
@@ -239,9 +242,14 @@ export function LibraryView({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        <div className="grid" style={libraryGridStyle(appearance.cardDensity)}>
           {filtered.map((item) => (
-            <BookCard key={item.id} item={item} onOpen={onOpenDetail} />
+            <BookCard
+              key={item.id}
+              item={item}
+              appearance={appearance}
+              onOpen={onOpenDetail}
+            />
           ))}
         </div>
       )}

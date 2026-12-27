@@ -2,10 +2,12 @@ import { BookPlus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { BookCarousel } from '../components/BookCarousel'
 import { HeroBanner } from '../components/HeroBanner'
+import type { AppearancePrefs } from '../lib/theme'
 import type { Item } from '../types/models'
 
 interface HomeViewProps {
   items: Item[]
+  appearance: AppearancePrefs
   onOpenDetail: (item: Item) => void
   onRead: (item: Item) => void
   onOpenImport: () => void
@@ -19,6 +21,7 @@ interface HomeViewProps {
  */
 export function HomeView({
   items,
+  appearance,
   onOpenDetail,
   onRead,
   onOpenImport,
@@ -56,8 +59,8 @@ export function HomeView({
   if (items.length === 0) {
     return (
       <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-        <div className="max-w-md space-y-4 rounded-2xl border border-white/10 bg-[#141c26]/90 p-10 shadow-2xl">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#1b2838] text-[#66c0f4]">
+        <div className="max-w-md space-y-4 rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)]/90 p-10 shadow-2xl">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--steam-surface)] text-[var(--steam-accent)]">
             <BookPlus className="h-8 w-8" />
           </div>
           <h1 className="text-2xl font-bold text-white">Your Library is Empty</h1>
@@ -67,7 +70,7 @@ export function HomeView({
           </p>
           <button
             onClick={onOpenImport}
-            className="mt-2 inline-flex items-center gap-2 rounded-lg bg-[#1a9fff] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#38aeff]"
+            className="mt-2 inline-flex items-center gap-2 rounded-lg bg-[var(--steam-accent-strong)] px-6 py-2.5 text-sm font-semibold text-white transition hover:brightness-110"
           >
             <BookPlus className="h-4.5 w-4.5" />
             Add Your First Books
@@ -92,6 +95,7 @@ export function HomeView({
         title="Continue Reading"
         subtitle="Pick up right where you left off"
         items={continueReading}
+        appearance={appearance}
         onOpen={onOpenDetail}
         onHover={setHoveredItem}
         onSeeAll={onViewAllLibrary}
@@ -101,6 +105,7 @@ export function HomeView({
         title="Recently Added"
         subtitle="Latest additions to your local shelf"
         items={recentlyAdded}
+        appearance={appearance}
         onOpen={onOpenDetail}
         onHover={setHoveredItem}
         onSeeAll={onViewAllLibrary}
@@ -110,6 +115,7 @@ export function HomeView({
         title="Top Rated"
         subtitle="Your highest-rated books"
         items={topRated}
+        appearance={appearance}
         onOpen={onOpenDetail}
         onHover={setHoveredItem}
         onSeeAll={onViewAllLibrary}

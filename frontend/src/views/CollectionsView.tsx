@@ -54,7 +54,7 @@ export function CollectionsView({
       {/* Create collection form */}
       <form
         onSubmit={handleCreate}
-        className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#141c26] p-5 sm:flex-row sm:items-end"
+        className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)] p-5 sm:flex-row sm:items-end"
       >
         <label className="flex-1 space-y-1">
           <span className="text-xs font-medium text-[#93a4b8]">New Shelf Name</span>
@@ -63,7 +63,7 @@ export function CollectionsView({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g., Sci-Fi Classics"
-            className="w-full rounded-lg border border-white/10 bg-[#0e141b] px-3 py-2 text-sm text-white placeholder-[#627386] focus:border-[#66c0f4]/70"
+            className="w-full rounded-lg border border-white/10 bg-[var(--steam-bg)] px-3 py-2 text-sm text-white placeholder-[#627386] focus:border-[var(--steam-accent)]"
           />
         </label>
 
@@ -76,14 +76,14 @@ export function CollectionsView({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Short note about this shelf..."
-            className="w-full rounded-lg border border-white/10 bg-[#0e141b] px-3 py-2 text-sm text-white placeholder-[#627386] focus:border-[#66c0f4]/70"
+            className="w-full rounded-lg border border-white/10 bg-[var(--steam-bg)] px-3 py-2 text-sm text-white placeholder-[#627386] focus:border-[var(--steam-accent)]"
           />
         </label>
 
         <button
           type="submit"
           disabled={creating || !name.trim()}
-          className="flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#1a9fff] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#38aeff] disabled:opacity-45"
+          className="flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--steam-accent-strong)] px-4 py-2 text-sm font-medium text-white transition hover:brightness-110 disabled:opacity-45"
         >
           <Plus className="h-4 w-4" />
           Create Shelf
@@ -93,7 +93,7 @@ export function CollectionsView({
       {error && <p className="text-xs text-rose-400">{error}</p>}
 
       {collections.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/12 bg-[#141c26]/60 py-16 text-center">
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/12 bg-[var(--steam-bg-elevated)]/60 py-16 text-center">
           <FolderKanban className="h-10 w-10 text-[#627386]" />
           <p className="mt-3 text-sm font-medium text-[#cbd6e2]">
             No collections yet
@@ -112,14 +112,14 @@ export function CollectionsView({
             return (
               <div
                 key={col.id}
-                className="steam-card group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#171d25]"
+                className="steam-card group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)]"
               >
                 <button
                   onClick={() => onOpenCollection(col.id)}
                   className="flex flex-1 flex-col text-left"
                 >
                   {/* 4-cover mosaic preview */}
-                  <div className="grid h-36 grid-cols-4 gap-0.5 bg-[#0e141b]">
+                  <div className="grid h-36 grid-cols-4 gap-0.5 bg-[var(--steam-bg)]">
                     {covers.length > 0 ? (
                       covers.map((it) => (
                         <img
@@ -130,15 +130,15 @@ export function CollectionsView({
                         />
                       ))
                     ) : (
-                      <div className="col-span-4 flex items-center justify-center bg-gradient-to-br from-[#1b2838] to-[#0e141b]">
-                        <FolderKanban className="h-8 w-8 text-[#66c0f4]/35" />
+                      <div className="col-span-4 flex items-center justify-center bg-gradient-to-br from-[var(--steam-surface)] to-[var(--steam-bg)]">
+                        <FolderKanban className="h-8 w-8 text-[var(--steam-accent)]/40" />
                       </div>
                     )}
                   </div>
 
                   <div className="flex flex-1 flex-col justify-between p-4">
                     <div>
-                      <h3 className="text-base font-semibold text-white group-hover:text-[#66c0f4]">
+                      <h3 className="text-base font-semibold text-white group-hover:text-[var(--steam-accent)]">
                         {col.name}
                       </h3>
                       {col.description && (

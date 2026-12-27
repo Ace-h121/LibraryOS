@@ -1,6 +1,7 @@
 import { ArrowUpDown, BookOpen, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { BookCard } from '../components/BookCard'
+import { SteamSelect } from '../components/SteamSelect'
 import { STATUS_META } from '../lib/format'
 import { libraryGridStyle, type AppearancePrefs } from '../lib/theme'
 import type { Collection, Item, ReadingStatus } from '../types/models'
@@ -129,38 +130,38 @@ export function LibraryView({
         <div className="flex flex-wrap items-center gap-2">
           {/* Collection dropdown */}
           {collections.length > 0 && (
-            <select
+            <SteamSelect
+              ariaLabel="Filter by collection"
               value={selectedCollectionId}
-              onChange={(e) => onSelectCollection(e.target.value)}
-              className="rounded-lg border border-white/10 bg-[var(--steam-bg-elevated)] px-3 py-1.5 text-xs text-[#e6edf5] focus:border-[var(--steam-accent)]"
-            >
-              <option value="">All Collections</option>
-              {collections.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.itemCount})
-                </option>
-              ))}
-            </select>
+              onChange={onSelectCollection}
+              options={[
+                { value: '', label: 'All Collections' },
+                ...collections.map((c) => ({
+                  value: c.id,
+                  label: `${c.name} (${c.itemCount})`,
+                })),
+              ]}
+            />
           )}
 
           {/* Sort dropdown */}
-          <select
+          <SteamSelect<SortKey>
+            ariaLabel="Sort books by"
             value={sortBy}
-            onChange={(e) => {
-              const next = e.target.value as SortKey
+            onChange={(next) => {
               setSortBy(next)
               // Default alphabetical sorts to ascending, date/rating/size to descending.
               setSortAsc(next === 'title' || next === 'author')
             }}
-            className="rounded-lg border border-white/10 bg-[var(--steam-bg-elevated)] px-3 py-1.5 text-xs text-[#e6edf5] focus:border-[var(--steam-accent)]"
-          >
-            <option value="added">Sort: Recently Added</option>
-            <option value="opened">Sort: Recently Read</option>
-            <option value="title">Sort: Title</option>
-            <option value="author">Sort: Author</option>
-            <option value="rating">Sort: Rating</option>
-            <option value="size">Sort: File Size</option>
-          </select>
+            options={[
+              { value: 'added', label: 'Sort: Recently Added' },
+              { value: 'opened', label: 'Sort: Recently Read' },
+              { value: 'title', label: 'Sort: Title' },
+              { value: 'author', label: 'Sort: Author' },
+              { value: 'rating', label: 'Sort: Rating' },
+              { value: 'size', label: 'Sort: File Size' },
+            ]}
+          />
 
           <button
             onClick={() => setSortAsc((prev) => !prev)}

@@ -1,0 +1,98 @@
+# Getting Started
+
+This guide gets you from a fresh clone to building, running, and testing **LibraryOS**.
+
+## Prerequisites
+
+- **Go** `1.26+`
+- **Node.js** `22+` and **`pnpm`**
+- **OS WebView dependencies**:
+  - **Linux**: `gtk4`, `webkitgtk-6.0`, `libsoup-3`, `glib`, `pkg-config`
+  - **macOS**: Xcode Command Line Tools (`xcode-select --install`)
+  - **Windows**: WebView2 Runtime (preinstalled on Windows 11 and modern Windows 10)
+- **Optional**: Wails v3 CLI (`go install github.com/wailsapp/wails/v3/cmd/wails3@latest`)
+
+---
+
+## Setup by Platform
+
+### NixOS (Recommended)
+
+The repository includes a [shell.nix](../shell.nix) that provisions Go, Node.js 22, `pnpm`, `pkg-config`, GTK4, WebKitGTK 6.0, `libsoup_3`, and runtime GSettings schemas:
+
+```bash
+# Enter the dev shell
+nix-shell
+
+# Install frontend dependencies and build the embedded bundle
+cd frontend && pnpm install && pnpm run build && cd ..
+
+# Run the desktop app
+go run .
+```
+
+### Debian / Ubuntu / Fedora / Arch
+
+Install the GTK4 + WebKitGTK 6.0 development packages for your distro, then run:
+
+```bash
+cd frontend && pnpm install && pnpm run build && cd ..
+go run .
+```
+
+### macOS & Windows
+
+```bash
+cd frontend && pnpm install && pnpm run build && cd ..
+go build -o libraryos .    # libraryos.exe on Windows
+./libraryos
+```
+
+---
+
+## Everyday Commands
+
+| Task | Command |
+| :--- | :--- |
+| Rebuild frontend bundle | `cd frontend && pnpm run build` |
+| Type-check frontend only | `cd frontend && pnpm exec tsc --noEmit` |
+| Run Go vet & all unit tests | `go vet ./... && go test -v ./internal/...` |
+| Build standalone desktop binary | `nix-shell --run "go build -o libraryos ."` |
+| Run app locally (NixOS) | `nix-shell --run "go run ."` |
+
+> [!NOTE]
+> `main.go` embeds `frontend/dist` at compile time via `//go:embed all:frontend/dist`.
+> **Any time you edit frontend files, run `pnpm run build` inside `frontend/` before re-running `go run .` or `go build`.**
+
+---
+
+## Where LibraryOS Stores Data
+
+| OS | Data Directory |
+| :--- | :--- |
+| Linux | `$XDG_DATA_HOME/LibraryOS` (defaults to `~/.local/share/LibraryOS`) |
+| macOS | `~/Library/Application Support/LibraryOS` |
+| Windows | `%AppData%\LibraryOS` |
+
+Inside that folder:
+- `library.db` — SQLite database (WAL mode)
+- `covers/` — Extracted or user-selected cover images
+- `books/` — Managed copies (only for files imported with **Copy to library** enabled)
+- `avatars/` — Local profile avatar image
+
+Deleting `library.db` safely resets the index without touching your in-place book files.
+
+---
+
+## Troubleshooting
+
+### "Wails runtime unavailable" when clicking anything
+Check two things in the codebase:
+1. [main.go](../main.go) must use **`application.BundledAssetFileServer(assets)`**, not `application.AssetFileServerFS(assets)`. Only `BundledAssetFileServer` serves `/wails/runtime.js`.
+2. [frontend/src/main.tsx](../frontend/src/main.tsx) must check **`!window.wails?.Call?.ByName`** (not just `!window.wails`), because Wails v3's `inline_event_shim.js` pre-creates `window.wails = { Events: ... }` before React boots.
+
+### `pkg-config: executable file not found` on NixOS
+Run Go commands that compile `main.go` inside `nix-shell` so `pkg-config`, GTK4, and WebKitGTK 6.0 are on `PATH` and `PKG_CONFIG_PATH`. Pure-Go unit tests (`go test ./internal/...`) run even outside `nix-shell`.
+
+### `ERR_PNPM_IGNORED_BUILDS` on `pnpm install`
+`esbuild` is safe to allow if prompted (`pnpm approve-builds`).

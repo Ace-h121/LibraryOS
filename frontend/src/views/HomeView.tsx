@@ -1,0 +1,119 @@
+import { BookPlus } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { BookCarousel } from '../components/BookCarousel'
+import { HeroBanner } from '../components/HeroBanner'
+import type { Item } from '../types/models'
+
+interface HomeViewProps {
+  items: Item[]
+  onOpenDetail: (item: Item) => void
+  onRead: (item: Item) => void
+  onOpenImport: () => void
+  onViewAllLibrary: () => void
+}
+
+/**
+ * SteamOS Big Picture-inspired home screen.
+ * Features a dynamic hero banner for the most recently hovered/opened book,
+ * followed by curated horizontal carousels (Continue Reading, Recently Added, Top Rated).
+ */
+export function HomeView({
+  items,
+  onOpenDetail,
+  onRead,
+  onOpenImport,
+  onViewAllLibrary,
+}: HomeViewProps) {
+  const [hoveredItem, setHoveredItem] = useState<Item | null>(null)
+
+  const continueReading = useMemo(
+    () =>
+      items
+        .filter((it) => it.status === 'reading' || (it.progressPct > 0 && it.progressPct < 100))
+        .sort((a, b) => (b.lastOpenedAt ?? '').localeCompare(a.lastOpenedAt ?? ''))
+        .slice(0, 16),
+    [items],
+  )
+
+  const recentlyAdded = useMemo(
+    () =>
+      [...items]
+        .sort((a, b) => b.addedAt.localeCompare(a.addedAt))
+        .slice(0, 16),
+    [items],
+  )
+
+  const topRated = useMemo(
+    () =>
+      items
+        .filter((it) => it.rating !== null)
+        .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
+        .slice(0, 16),
+    [items],
+  )
+
+  // Empty library onboarding state.
+  if (items.length === 0) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+        <div className="max-w-md space-y-4 rounded-2xl border border-white/10 bg-[#141c26]/90 p-10 shadow-2xl">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#1b2838] text-[#66c0f4]">
+            <BookPlus className="h-8 w-8" />
+          </div>
+          <h1 className="text-2xl font-bold text-white">Your Library is Empty</h1>
+          <p className="text-sm leading-relaxed text-[#93a4b8]">
+            Import EPUBs, PDFs, comics (CBZ), MOBI/AZW3, FB2, or Markdown files —
+            or point LibraryOS at an existing folder without copying anything.
+          </p>
+          <button
+            onClick={onOpenImport}
+            className="mt-2 inline-flex items-center gap-2 rounded-lg bg-[#1a9fff] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#38aeff]"
+          >
+            <BookPlus className="h-4.5 w-4.5" />
+            Add Your First Books
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  // Pick the hero book: hovered card takes precedence, else latest read, else newest addition.
+  const featured = hoveredItem ?? continueReading[0] ?? recentlyAdded[0]
+
+  return (
+    <div className="space-y-8 pb-12">
+      <HeroBanner
+        item={featured}
+        onRead={onRead}
+        onDetails={onOpenDetail}
+      />
+
+      <BookCarousel
+        title="Continue Reading"
+        subtitle="Pick up right where you left off"
+        items={continueReading}
+        onOpen={onOpenDetail}
+        onHover={setHoveredItem}
+        onSeeAll={onViewAllLibrary}
+      />
+
+      <BookCarousel
+        title="Recently Added"
+        subtitle="Latest additions to your local shelf"
+        items={recentlyAdded}
+        onOpen={onOpenDetail}
+        onHover={setHoveredItem}
+        onSeeAll={onViewAllLibrary}
+      />
+
+      <BookCarousel
+        title="Top Rated"
+        subtitle="Your highest-rated books"
+        items={topRated}
+        onOpen={onOpenDetail}
+        onHover={setHoveredItem}
+        onSeeAll={onViewAllLibrary}
+      />
+    </div>
+  )
+}

@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+/*
+ * SteamOS / Big Picture visual theme tokens.
+ * All colors are defined as CSS custom properties so components stay cohesive
+ * and match the dark slate + electric blue aesthetic without external font CDNs.
+ */
+:root {
+  --steam-bg: #0e141b;
+  --steam-bg-elevated: #171d25;
+  --steam-surface: #1b2838;
+  --steam-surface-hover: #243447;
+  --steam-border: rgba(102, 192, 244, 0.14);
+  --steam-accent: #66c0f4;
+  --steam-accent-strong: #1a9fff;
+  --steam-action: #5ba32b;
+  --steam-action-hover: #6ec235;
+  --steam-text: #e6edf5;
+  --steam-text-muted: #93a4b8;
+  --steam-text-dim: #627386;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    background-color: var(--steam-bg);
+    color: var(--steam-text);
+    font-family:
+      'Inter',
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
+    overflow: hidden;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    outline: none;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  select:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible {
+    box-shadow: 0 0 0 2px var(--steam-accent);
+  }
+}
+
+/* Signature SteamOS glowing card hover/focus treatment */
+.steam-card {
+  transition:
+    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 180ms ease;
+}
+
+.steam-card:hover,
+.steam-card:focus-visible {
+  transform: translateY(-4px) scale(1.03);
+  border-color: rgba(102, 192, 244, 0.85);
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.55),
+    0 0 0 2px rgba(102, 192, 244, 0.75),
+    0 0 22px rgba(26, 159, 255, 0.28);
+  z-index: 10;
+}
+
+/* Subtle dark scrollbars for horizontal shelves and main viewport */
+.steam-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.steam-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.steam-scroll::-webkit-scrollbar-thumb {
+  background: rgba(147, 164, 184, 0.25);
+  border-radius: 9999px;
+}
+
+.steam-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(102, 192, 244, 0.45);
+}
+
+/* Hide scrollbar for clean carousel rows while preserving scrollability */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

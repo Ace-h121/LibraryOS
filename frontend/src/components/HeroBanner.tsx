@@ -1,0 +1,166 @@
+import { BookOpen, ExternalLink, Info } from 'lucide-react'
+import {
+  formatBadgeClass,
+  formatRelativeDate,
+  placeholderGradient,
+  STATUS_META,
+} from '../lib/format'
+import { BUILTIN_FORMATS, type Item } from '../types/models'
+import { StarRating } from './StarRating'
+
+interface HeroBannerProps {
+  item: Item
+  onRead: (item: Item) => void
+  onDetails: (item: Item) => void
+}
+
+/**
+ * Full-bleed SteamOS Big Picture hero header.
+ * Softly blurs the featured book's cover as the background atmosphere, then layers
+ * title, author, rating, progress bar, and the primary green Read / Resume button.
+ */
+export function HeroBanner({ item, onRead, onDetails }: HeroBannerProps) {
+  const canReadBuiltin = BUILTIN_FORMATS.has(item.format.toLowerCase())
+  const statusInfo = STATUS_META[item.status]
+  const isResume = item.progressPct > 0 && item.progressPct < 100
+
+  return (
+    <section className="relative flex min-h-[340px] w-full items-end overflow-hidden border-b border-white/8 bg-[#121a24]">
+      {/* Blurred cover art backdrop */}
+      {item.coverUrl ? (
+        <img
+          src={`${item.coverUrl}?v=${encodeURIComponent(item.updatedAt)}`}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl transition-all duration-500"
+        />
+      ) : (
+        <div
+          className={`pointer-events-none absolute inset-0 bg-gradient-to-br opacity-50 ${placeholderGradient(
+            item.title,
+          )}`}
+        />
+      )}
+
+      {/* Multi-stop gradient scrim keeps white text razor-sharp regardless of cover colors */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0e141b] via-[#0e141b]/65 to-[#0e141b]/20" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0e141b]/95 via-[#0e141b]/60 to-transparent" />
+
+      <div className="relative z-10 flex w-full max-w-6xl items-end gap-7 px-8 pt-10 pb-8">
+        {/* Crisp foreground cover */}
+        <button
+          onClick={() => onDetails(item)}
+          className="steam-card hidden h-[210px] w-[140px] shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#171d25] shadow-2xl sm:block"
+        >
+          {item.coverUrl ? (
+            <img
+              src={`${item.coverUrl}?v=${encodeURIComponent(item.updatedAt)}`}
+              alt={item.title}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div
+              className={`flex h-full w-full items-center justify-center bg-gradient-to-br p-3 text-center ${placeholderGradient(
+                item.title,
+              )}`}
+            >
+              <span className="line-clamp-4 text-xs font-semibold text-white/90">
+                {item.title}
+              </span>
+            </div>
+          )}
+        </button>
+
+        {/* Metadata & CTAs */}
+        <div className="min-w-0 flex-1 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`rounded border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider ${formatBadgeClass(
+                item.format,
+              )}`}
+            >
+              {item.format}
+            </span>
+            <span
+              className={`rounded border px-2 py-0.5 text-[11px] font-medium ${statusInfo.className}`}
+            >
+              {statusInfo.label}
+            </span>
+            {item.rating !== null && (
+              <span className="flex items-center gap-1.5 rounded bg-black/45 px-2 py-0.5 text-xs text-amber-200">
+                <StarRating value={item.rating} readOnly size="sm" />
+                <span className="font-semibold">{item.rating.toFixed(1)}</span>
+              </span>
+            )}
+            {item.lastOpenedAt && (
+              <span className="text-xs text-[#93a4b8]">
+                Last read {formatRelativeDate(item.lastOpenedAt)}
+              </span>
+            )}
+          </div>
+
+          <div>
+            <h1 className="line-clamp-2 text-3xl font-bold tracking-tight text-white md:text-4xl">
+              {item.title}
+            </h1>
+            <p className="mt-1 text-base text-[#b8c7d9]">
+              {item.author || 'Unknown author'}
+            </p>
+          </div>
+
+          {item.description && (
+            <p className="line-clamp-2 max-w-2xl text-sm leading-relaxed text-[#93a4b8]">
+              {item.description}
+            </p>
+          )}
+
+          {/* Reading progress readout */}
+          {item.progressPct > 0 && (
+            <div className="flex max-w-xs items-center gap-3 pt-0.5">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15">
+                <div
+                  className={`h-full rounded-full ${
+                    item.status === 'finished' ? 'bg-emerald-400' : 'bg-[#66c0f4]'
+                  }`}
+                  style={{ width: `${Math.min(100, item.progressPct)}%` }}
+                />
+              </div>
+              <span className="text-xs font-medium text-[#cbd6e2]">
+                {Math.round(item.progressPct)}%
+              </span>
+            </div>
+          )}
+
+          {/* Primary actions */}
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <button
+              onClick={() => onRead(item)}
+              className="flex items-center gap-2 rounded-lg bg-[#5ba32b] px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-950/50 transition hover:bg-[#6ec235]"
+            >
+              {canReadBuiltin ? (
+                <BookOpen className="h-4.5 w-4.5" />
+              ) : (
+                <ExternalLink className="h-4.5 w-4.5" />
+              )}
+              <span>
+                {canReadBuiltin
+                  ? isResume
+                    ? `Resume · ${Math.round(item.progressPct)}%`
+                    : 'Read Now'
+                  : 'Open Externally'}
+              </span>
+            </button>
+
+            <button
+              onClick={() => onDetails(item)}
+              className="flex items-center gap-2 rounded-lg border border-white/12 bg-[#1f2c3a]/90 px-4 py-2.5 text-sm font-medium text-[#e6edf5] transition hover:border-[#66c0f4]/60 hover:bg-[#27384a]"
+            >
+              <Info className="h-4 w-4 text-[#66c0f4]" />
+              <span>Details & Review</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}

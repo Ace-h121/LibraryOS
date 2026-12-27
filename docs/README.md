@@ -1,0 +1,19 @@
+# LibraryOS Developer Documentation
+
+Welcome to **LibraryOS** — an offline-first, cross-platform desktop digital book library and reader built with **Wails v3 (Go)**, **SQLite (`modernc.org/sqlite`)**, and **React + TypeScript + Vite + Tailwind CSS v4**.
+
+## Onboarding Guide Index
+
+| Doc | What it covers |
+| :--- | :--- |
+| [Getting Started](getting-started.md) | Environment setup (NixOS `shell.nix`, Linux, macOS, Windows), build/run commands, tests, and common gotchas |
+| [Architecture](architecture.md) | High-level system diagram, Go/frontend module map, SQLite schema, Wails v3 IPC bridge, and media streaming |
+| [Contributing & Recipes](contributing.md) | Step-by-step guides for adding backend methods, book formats, UI views, tests, and post-MVP Kiwix `.zim` support |
+
+## Quick Mental Model
+
+1. **Go backend (`main.go` + `internal/`)** owns disk access, SQLite, metadata extraction, hybrid file import, and OS dialogs/launchers.
+2. **React frontend (`frontend/src/`)** renders the SteamOS-inspired UI and hosts the built-in offline readers (`foliate-js`, `pdfjs-dist`, `marked` + `DOMPurify`).
+3. **Two communication channels connect them:**
+   - **JSON RPC** via Wails v3's `/wails/runtime.js` (`window.wails.Call.ByName`) for small metadata commands and queries.
+   - **HTTP Range streaming** via `internal/server/media.go` (`/local/book/{id}`, `/local/cover/{id}`, `/local/avatar`) for binary book files and images.

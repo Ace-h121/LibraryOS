@@ -1,0 +1,170 @@
+import { FolderKanban, Plus, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import type { Collection, Item } from '../types/models'
+
+interface CollectionsViewProps {
+  collections: Collection[]
+  items: Item[]
+  onCreate: (name: string, description: string) => Promise<void>
+  onDelete: (id: string) => Promise<void>
+  onOpenCollection: (collectionId: string) => void
+}
+
+/**
+ * Custom shelves / collections manager (e.g., "Sci-Fi", "Study", "Favorites").
+ * Displays cover collages for each shelf so it matches the SteamOS collection grid.
+ */
+export function CollectionsView({
+  collections,
+  items,
+  onCreate,
+  onDelete,
+  onOpenCollection,
+}: CollectionsViewProps) {
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [error, setError] = useState('')
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!name.trim()) return
+    setCreating(true)
+    setError('')
+    try {
+      await onCreate(name.trim(), description.trim())
+      setName('')
+      setDescription('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to create collection')
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  return (
+    <div className="space-y-8 px-8 py-6 pb-14">
+      <div>
+        <h1 className="text-2xl font-bold text-white">Collections</h1>
+        <p className="text-xs text-[#93a4b8]">
+          Group your books into custom shelves — books stay in your library even if a shelf is deleted.
+        </p>
+      </div>
+
+      {/* Create collection form */}
+      <form
+        onSubmit={handleCreate}
+        className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#141c26] p-5 sm:flex-row sm:items-end"
+      >
+        <label className="flex-1 space-y-1">
+          <span className="text-xs font-medium text-[#93a4b8]">New Shelf Name</span>
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g., Sci-Fi Classics"
+            className="w-full rounded-lg border border-white/10 bg-[#0e141b] px-3 py-2 text-sm text-white placeholder-[#627386] focus:border-[#66c0f4]/70"
+          />
+        </label>
+
+        <label className="flex-[1.4] space-y-1">
+          <span className="text-xs font-medium text-[#93a4b8]">
+            Description (optional)
+          </span>
+          <input
+            type="text"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Short note about this shelf..."
+            className="w-full rounded-lg border border-white/10 bg-[#0e141b] px-3 py-2 text-sm text-white placeholder-[#627386] focus:border-[#66c0f4]/70"
+          />
+        </label>
+
+        <button
+          type="submit"
+          disabled={creating || !name.trim()}
+          className="flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#1a9fff] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#38aeff] disabled:opacity-45"
+        >
+          <Plus className="h-4 w-4" />
+          Create Shelf
+        </button>
+      </form>
+
+      {error && <p className="text-xs text-rose-400">{error}</p>}
+
+      {collections.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/12 bg-[#141c26]/60 py-16 text-center">
+          <FolderKanban className="h-10 w-10 text-[#627386]" />
+          <p className="mt-3 text-sm font-medium text-[#cbd6e2]">
+            No collections yet
+          </p>
+          <p className="mt-1 text-xs text-[#627386]">
+            Create a shelf above, then assign books from any book's detail page.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {collections.map((col) => {
+            const covers = items
+              .filter((it) => it.collectionIds.includes(col.id) && it.coverUrl)
+              .slice(0, 4)
+
+            return (
+              <div
+                key={col.id}
+                className="steam-card group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#171d25]"
+              >
+                <button
+                  onClick={() => onOpenCollection(col.id)}
+                  className="flex flex-1 flex-col text-left"
+                >
+                  {/* 4-cover mosaic preview */}
+                  <div className="grid h-36 grid-cols-4 gap-0.5 bg-[#0e141b]">
+                    {covers.length > 0 ? (
+                      covers.map((it) => (
+                        <img
+                          key={it.id}
+                          src={`${it.coverUrl}?v=${encodeURIComponent(it.updatedAt)}`}
+                          alt=""
+                          className="h-full w-full object-cover"
+                        />
+                      ))
+                    ) : (
+                      <div className="col-span-4 flex items-center justify-center bg-gradient-to-br from-[#1b2838] to-[#0e141b]">
+                        <FolderKanban className="h-8 w-8 text-[#66c0f4]/35" />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-1 flex-col justify-between p-4">
+                    <div>
+                      <h3 className="text-base font-semibold text-white group-hover:text-[#66c0f4]">
+                        {col.name}
+                      </h3>
+                      {col.description && (
+                        <p className="mt-1 line-clamp-2 text-xs text-[#93a4b8]">
+                          {col.description}
+                        </p>
+                      )}
+                    </div>
+                    <p className="mt-3 text-xs font-medium text-[#627386]">
+                      {col.itemCount} {col.itemCount === 1 ? 'book' : 'books'}
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => onDelete(col.id)}
+                  className="absolute top-2.5 right-2.5 rounded-lg bg-black/60 p-1.5 text-[#93a4b8] opacity-0 backdrop-blur-sm transition hover:bg-rose-950/90 hover:text-rose-200 group-hover:opacity-100"
+                  title="Delete collection"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}

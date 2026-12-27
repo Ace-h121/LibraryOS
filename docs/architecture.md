@@ -1,0 +1,103 @@
+# Architecture Overview
+
+LibraryOS uses a clean split between a **pure-Go desktop backend** (via Wails v3) and a **React + TypeScript frontend** embedded directly inside the binary so everything runs **100% offline**.
+
+```mermaid
+flowchart LR
+    subgraph Frontend["frontend/src (React 19 + TS + Tailwind v4)"]
+        App["App.tsx (State, Shortcuts, Toast, Drag & Drop)"]
+        Views["Views (Home, Library, Collections, Detail, Profile, Settings)"]
+        Reader["Built-in Reader (foliate-js / pdf.js / marked + DOMPurify)"]
+        API["lib/api.ts (Wails v3 Call.ByName wrapper)"]
+    end
+
+    subgraph Wails["Wails v3 Host (main.go)"]
+        Asset["BundledAssetFileServer (serves frontend/dist + /wails/runtime.js)"]
+        MW["internal/server/media.go (/local/book/:id, /local/cover/:id, /local/avatar)"]
+        Bindings["Service Registry (Library, Profile, Settings)"]
+    end
+
+    subgraph Core["internal/ Go Packages"]
+        Lib["library/ (importer, scanner, service)"]
+        Prof["profile/ (ratings, reviews, stats, JSON backup)"]
+        Meta["metadata/ (epub, cbz, text, partial SHA-256)"]
+        Launch["launcher/ (cross-OS exec.Command)"]
+        Set["settings/ (KV store)"]
+        DB[("SQLite via modernc.org/sqlite")]
+    end
+
+    Views --> App
+    App --> API
+    API -->|"POST /wails/runtime"| Bindings
+    Reader -->|"HTTP Range GET"| MW
+    Views -->|"Cover/Avatar GET"| MW
+    Bindings --> Lib
+    Bindings --> Prof
+    Bindings --> Set
+    Lib --> Meta
+    Lib --> Launch
+    Lib --> DB
+    Prof --> DB
+    Set --> DB
+    MW --> DB
+```
+
+---
+
+## Backend Module Map (`internal/`)
+
+| Package | Responsibility |
+| :--- | :--- |
+| `internal/paths` | Computes and creates OS-standard data directories (`library.db`, `covers/`, `books/`, `avatars/`). Accepts an override root for isolated unit tests. |
+| `internal/db` | Opens SQLite in WAL mode (`SetMaxOpenConns(1)` to avoid lock contention), enables foreign keys, runs idempotent schema migrations, and defines shared JSON models. |
+| `internal/metadata` | Pure-Go format detection, `PartialSHA256` hashing (file size + first/last 1 MiB for fast dedupe on huge files), cover saving, and extractors for `epub`, `cbz`, `txt`, `md`, and `html`. |
+| `internal/library` | Hybrid importer (`reference` in-place vs `managed` copy into `books/`), recursive folder scanner, missing-file reconciliation, search/filter/sort queries, collections CRUD, and progress saving. |
+| `internal/profile` | Single local profile (`id = 1`), avatar management, review/rating validation (`0.5–5.0` half-stars, max 2,000 chars), stats aggregation, and portable JSON backup export/import. |
+| `internal/launcher` | Cross-OS external file launcher (`xdg-open`, `open`, `rundll32 url.dll,FileProtocolHandler`, or custom binary). Always passes arguments directly to `exec.Command` (no shell interpolation). |
+| `internal/server` | `application.Middleware` intercepting `/local/book/{id}`, `/local/cover/{id}`, and `/local/avatar`. Streams books via `http.ServeContent` so `pdf.js` can use HTTP Range requests. |
+| `internal/settings` | Simple SQLite key-value store for defaults, reader typography prefs, and per-format external reader overrides. |
+
+### Security Model for `/local/*`
+- Endpoints accept **only SQLite item IDs**, never filesystem paths.
+- `isSafeID` restricts IDs to alphanumeric characters, `-`, and `_`.
+- Cover and avatar paths are checked with `isWithinDir` before calling `http.ServeFile`.
+
+---
+
+## Wails v3 Bridge & Runtime Loading
+
+Three things must stay aligned for frontend-to-Go calls to work:
+
+1. **`main.go` registers services** via `application.NewService(svc)`. Wails generates internal method FQNs of the form:
+   ```
+   <go-module>/<package-path>.<TypeName>.<MethodName>
+   ```
+   Example: `libraryos/internal/library.Service.ListItems`
+2. **`main.go` uses `application.BundledAssetFileServer(assets)`** so `/wails/runtime.js` is served alongside `frontend/dist`.
+3. **`frontend/src/main.tsx` checks `!window.wails?.Call?.ByName`** before importing `/wails/runtime.js` dynamically (with `@vite-ignore` so Vite doesn't fail at build time).
+
+---
+
+## Frontend Structure (`frontend/src/`)
+
+- `App.tsx` — Central state container, navigation history, global keyboard shortcuts (`/` search, `Tab` quick menu, `Esc` back/close), OS drag-and-drop toast/refresh, and fullscreen reader mount.
+- `lib/api.ts` — Typed wrappers around `window.wails.Call.ByName` and `window.wails.Events.On`.
+- `lib/format.ts` — Shared formatting helpers (bytes, relative dates, status chips, format badge colors, placeholder cover gradients).
+- `components/` — Reusable SteamOS visual primitives (`TopBar`, `HeroBanner`, `BookCarousel`, `BookCard`, `StarRating`, `ReviewEditor`, `ImportModal`, `EditMetaModal`, `QuickMenu`).
+- `views/` — Top-level screens (`HomeView`, `LibraryView`, `CollectionsView`, `ItemDetailView`, `ProfileView`, `SettingsView`).
+- `reader/` — Fullscreen offline reader shell and format engines:
+  - `FoliateReader.tsx` — wraps `foliate-js`'s `<foliate-view>` custom element (`epub`, `mobi`, `azw`, `azw3`, `kf8`, `fb2`, `cbz`).
+  - `PdfReader.tsx` — wraps `pdfjs-dist` with a locally bundled worker (`?url` import) and lazy page-1 cover thumbnail generation.
+  - `TextReader.tsx` — renders `txt`, `md` (`marked`), and `html` sanitized via `DOMPurify`.
+
+---
+
+## Database Schema Summary
+
+Defined in [internal/db/migrations.go](../internal/db/migrations.go):
+
+- `profile` — Single-row local profile (`CHECK (id = 1)`).
+- `watched_folders` — User directories scanned recursively in-place.
+- `items` — Indexed books with metadata, storage mode, hash, progress, rating, review, and extensible `metadata_json`.
+- `collections` & `collection_items` — Many-to-many custom shelves with cascading deletes.
+- `settings` — Key-value application preferences.

@@ -1,0 +1,69 @@
+# LibraryOS
+
+An offline-first, cross-platform (Linux, macOS, Windows) digital book library and reader with a **SteamOS / Big Picture**-inspired interface.
+
+## Features (MVP)
+
+- **SteamOS-Style Interface**: Dark slate aesthetic, dynamic hero banner, horizontal carousels, glowing hover cards, quick-access menu (`Tab`), instant search (`/`), and custom collections.
+- **Built-in Multi-Format Reader (100% Offline)**:
+  - `EPUB`, `MOBI`, `AZW/AZW3/KF8` (DRM-free), `FB2/FB2.ZIP`, `CBZ` via `foliate-js`
+  - `PDF` via locally bundled `pdfjs-dist` worker with HTTP Range streaming & lazy page-1 cover thumbnails
+  - `TXT`, `Markdown`, `HTML` with sanitized rendering & dark/sepia/light themes
+  - External OS launcher fallback for exotic or DRM-protected formats (`.cbr`, `.djvu`, `.rtf`, etc.)
+- **Hybrid Storage**: Reference files/folders in-place by default (zero duplication) or optionally copy imported files into LibraryOS's managed directory.
+- **Local Profile, Ratings & Reviews**: Single local profile with avatar, bio, reading stats, half-star (`0.5–5.0`) ratings, short reviews (≤2,000 chars), reading statuses, saved progress, and portable JSON backup export/import.
+
+## Architecture
+
+- **Desktop shell & backend**: [Wails v3](https://v3.wails.io/) (Go)
+- **Database**: Embedded pure-Go SQLite (`modernc.org/sqlite`) in WAL mode
+- **Media streaming**: Wails `AssetOptions.Middleware` serving `/local/book/{id}`, `/local/cover/{id}`, and `/local/avatar` with HTTP Range support (resolving IDs strictly via SQLite)
+- **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS v4 + `lucide-react`
+
+## Development & Building
+
+### NixOS (Recommended on this machine)
+
+```bash
+nix-shell
+go install github.com/wailsapp/wails/v3/cmd/wails3@latest # first time only
+cd frontend && pnpm install && pnpm run build && cd ..
+wails3 build
+```
+
+### Linux (Debian/Ubuntu/Fedora/Arch)
+
+Install GTK4 + WebKitGTK 6.0 development headers, Go, Node.js 22+, and `pnpm`, then run:
+
+```bash
+cd frontend && pnpm install && pnpm run build && cd ..
+go build -o libraryos .
+```
+
+### macOS & Windows
+
+Install Go, Node.js 22+, `pnpm`, and the `wails3` CLI (on Windows, WebView2 runtime is used automatically; on macOS, Xcode Command Line Tools provide WebKit). Run:
+
+```bash
+cd frontend && pnpm install && pnpm run build && cd ..
+wails3 build
+```
+
+## Running Tests
+
+```bash
+go vet ./internal/...
+go test -v ./internal/...
+cd frontend && pnpm run build
+```
+
+## Documentation
+
+Developer onboarding docs live in [`docs/`](docs/README.md):
+- [Getting Started](docs/getting-started.md) — setup, builds, tests, and troubleshooting
+- [Architecture](docs/architecture.md) — module map, Wails v3 bridge, media streaming, and schema
+- [Contributing & Recipes](docs/contributing.md) — adding backend methods, book formats, and Kiwix plans
+
+## Planned Post-MVP
+
+- Kiwix (`.zim`) offline archive metadata indexing and external Kiwix Desktop launching.

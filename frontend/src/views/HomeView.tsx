@@ -3,15 +3,18 @@ import { useMemo, useState } from 'react'
 import { BookCarousel } from '../components/BookCarousel'
 import { HeroBanner } from '../components/HeroBanner'
 import type { AppearancePrefs } from '../lib/theme'
-import type { Item } from '../types/models'
+import type { Collection, Item } from '../types/models'
 
 interface HomeViewProps {
   items: Item[]
+  collections: Collection[]
   appearance: AppearancePrefs
   onOpenDetail: (item: Item) => void
   onRead: (item: Item) => void
   onOpenImport: () => void
   onViewAllLibrary: () => void
+  onToggleCollection: (itemId: string, collectionId: string) => Promise<void>
+  onCreateCollection: (name: string) => Promise<Collection>
 }
 
 /**
@@ -21,11 +24,14 @@ interface HomeViewProps {
  */
 export function HomeView({
   items,
+  collections,
   appearance,
   onOpenDetail,
   onRead,
   onOpenImport,
   onViewAllLibrary,
+  onToggleCollection,
+  onCreateCollection,
 }: HomeViewProps) {
   const [hoveredItem, setHoveredItem] = useState<Item | null>(null)
 
@@ -87,8 +93,11 @@ export function HomeView({
     <div className="space-y-8 pb-12">
       <HeroBanner
         item={featured}
+        collections={collections}
         onRead={onRead}
         onDetails={onOpenDetail}
+        onToggleCollection={onToggleCollection}
+        onCreateCollection={onCreateCollection}
       />
 
       <BookCarousel

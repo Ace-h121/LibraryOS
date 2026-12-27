@@ -1,5 +1,6 @@
-import { ArrowUpDown, BookOpen, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpDown, BookOpen, Plus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { AddBooksToShelfModal } from '../components/AddBooksToShelfModal'
 import { BookCard } from '../components/BookCard'
 import { SteamSelect } from '../components/SteamSelect'
 import { STATUS_META } from '../lib/format'
@@ -15,6 +16,8 @@ interface LibraryViewProps {
   selectedCollectionId: string
   onSelectCollection: (id: string) => void
   onOpenDetail: (item: Item) => void
+  onToggleCollection: (itemId: string, collectionId: string) => Promise<void>
+  onBackToCollections: () => void
 }
 
 type SortKey = 'added' | 'opened' | 'title' | 'author' | 'rating' | 'size'
@@ -41,11 +44,19 @@ export function LibraryView({
   selectedCollectionId,
   onSelectCollection,
   onOpenDetail,
+  onToggleCollection,
+  onBackToCollections,
 }: LibraryViewProps) {
   const [formatFilter, setFormatFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState<'all' | ReadingStatus>('all')
   const [sortBy, setSortBy] = useState<SortKey>('added')
   const [sortAsc, setSortAsc] = useState(false)
+  const [addingBooksOpen, setAddingBooksOpen] = useState(false)
+
+  const activeCollection = useMemo(
+    () => collections.find((c) => c.id === selectedCollectionId) ?? null,
+    [collections, selectedCollectionId],
+  )
 
   // Show only format pills that actually exist in the user's library.
   const availableFormats = useMemo(() => {
@@ -120,14 +131,50 @@ export function LibraryView({
     <div className="space-y-6 px-8 py-6 pb-14">
       {/* Header + Sort Controls */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-white">Library</h1>
-          <p className="text-xs text-[#93a4b8]">
-            Showing {filtered.length} of {items.length} book(s)
-          </p>
+        <div className="space-y-1">
+          {activeCollection ? (
+            <>
+              <button
+                type="button"
+                onClick={onBackToCollections}
+                className="inline-flex items-center gap-1 text-xs font-medium text-[var(--steam-accent)] transition hover:underline"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                All Bookshelves
+              </button>
+              <h1 className="text-2xl font-bold text-white">
+                {activeCollection.name}
+              </h1>
+              <p className="text-xs text-[#93a4b8]">
+                {activeCollection.description
+                  ? `${activeCollection.description} · `
+                  : ''}
+                {filtered.length} {filtered.length === 1 ? 'book' : 'books'}
+              </p>
+            </>
+          ) : (
+            <>
+              <h1 className="text-2xl font-bold text-white">Library</h1>
+              <p className="text-xs text-[#93a4b8]">
+                Showing {filtered.length} of {items.length} book(s)
+              </p>
+            </>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Quick "Add Books" button when browsing inside a bookshelf */}
+          {activeCollection && (
+            <button
+              type="button"
+              onClick={() => setAddingBooksOpen(true)}
+              className="theme-btn-accent flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold shadow-sm"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Books
+            </button>
+          )}
+
           {/* Collection dropdown */}
           {collections.length > 0 && (
             <SteamSelect
@@ -236,11 +283,25 @@ export function LibraryView({
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/12 bg-[var(--steam-bg-elevated)]/60 py-20 text-center">
           <BookOpen className="h-10 w-10 text-[#627386]" />
           <p className="mt-3 text-sm font-medium text-[#cbd6e2]">
-            No books match the current filters
+            {activeCollection
+              ? `No books on "${activeCollection.name}" yet`
+              : 'No books match the current filters'}
           </p>
           <p className="mt-1 text-xs text-[#627386]">
-            Try clearing your search or choosing another format/status.
+            {activeCollection
+              ? 'Add books that are already in your library with one click.'
+              : 'Try clearing your search or choosing another format/status.'}
           </p>
+          {activeCollection && (
+            <button
+              type="button"
+              onClick={() => setAddingBooksOpen(true)}
+              className="theme-btn-accent mt-4 inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Books
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid" style={libraryGridStyle(appearance.cardDensity)}>
@@ -253,6 +314,15 @@ export function LibraryView({
             />
           ))}
         </div>
+      )}
+
+      {addingBooksOpen && activeCollection && (
+        <AddBooksToShelfModal
+          collection={activeCollection}
+          items={items}
+          onToggleCollection={onToggleCollection}
+          onClose={() => setAddingBooksOpen(false)}
+        />
       )}
     </div>
   )

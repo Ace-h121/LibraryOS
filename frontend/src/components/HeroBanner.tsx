@@ -5,13 +5,17 @@ import {
   placeholderGradient,
   STATUS_META,
 } from '../lib/format'
-import { BUILTIN_FORMATS, type Item } from '../types/models'
+import { BUILTIN_FORMATS, type Collection, type Item } from '../types/models'
+import { AddToBookshelfButton } from './AddToBookshelfButton'
 import { StarRating } from './StarRating'
 
 interface HeroBannerProps {
   item: Item
+  collections: Collection[]
   onRead: (item: Item) => void
   onDetails: (item: Item) => void
+  onToggleCollection: (itemId: string, collectionId: string) => Promise<void>
+  onCreateCollection: (name: string) => Promise<Collection>
 }
 
 /**
@@ -19,44 +23,53 @@ interface HeroBannerProps {
  * Softly blurs the featured book's cover as the background atmosphere, then layers
  * title, author, rating, progress bar, and the primary green Read / Resume button.
  */
-export function HeroBanner({ item, onRead, onDetails }: HeroBannerProps) {
+export function HeroBanner({
+  item,
+  collections,
+  onRead,
+  onDetails,
+  onToggleCollection,
+  onCreateCollection,
+}: HeroBannerProps) {
   const canReadBuiltin = BUILTIN_FORMATS.has(item.format.toLowerCase())
   const statusInfo = STATUS_META[item.status]
   const isResume = item.progressPct > 0 && item.progressPct < 100
 
   return (
-    <section className="relative flex min-h-[340px] w-full items-end overflow-hidden border-b border-white/8 bg-[var(--steam-bg)]">
-      {/* Blurred cover art backdrop */}
-      {item.coverUrl ? (
-        <img
-          src={`${item.coverUrl}?v=${encodeURIComponent(item.updatedAt)}`}
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl transition-all duration-500"
-        />
-      ) : (
-        <div
-          className={`pointer-events-none absolute inset-0 bg-gradient-to-br opacity-50 ${placeholderGradient(
-            item.title,
-          )}`}
-        />
-      )}
+    <section className="relative flex min-h-[340px] w-full items-end border-b border-white/8 bg-[var(--steam-bg)]">
+      {/* Clip only the blurred backdrop layer so popovers (e.g. Add to Bookshelf) never get clipped */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        {item.coverUrl ? (
+          <img
+            src={`${item.coverUrl}?v=${encodeURIComponent(item.updatedAt)}`}
+            alt=""
+            aria-hidden="true"
+            className="h-full w-full scale-110 object-cover opacity-35 blur-2xl transition-all duration-500"
+          />
+        ) : (
+          <div
+            className={`h-full w-full bg-gradient-to-br opacity-50 ${placeholderGradient(
+              item.title,
+            )}`}
+          />
+        )}
 
-      {/* Multi-stop gradient scrim keeps white text razor-sharp regardless of cover colors */}
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'linear-gradient(to top, var(--steam-bg), color-mix(in srgb, var(--steam-bg) 65%, transparent), color-mix(in srgb, var(--steam-bg) 20%, transparent))',
-        }}
-      />
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'linear-gradient(to right, color-mix(in srgb, var(--steam-bg) 95%, transparent), color-mix(in srgb, var(--steam-bg) 55%, transparent), transparent)',
-        }}
-      />
+        {/* Multi-stop gradient scrim keeps white text razor-sharp regardless of cover colors */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(to top, var(--steam-bg), color-mix(in srgb, var(--steam-bg) 65%, transparent), color-mix(in srgb, var(--steam-bg) 20%, transparent))',
+          }}
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(to right, color-mix(in srgb, var(--steam-bg) 95%, transparent), color-mix(in srgb, var(--steam-bg) 55%, transparent), transparent)',
+          }}
+        />
+      </div>
 
       <div className="relative z-10 flex w-full max-w-6xl items-end gap-7 px-8 pt-10 pb-8">
         {/* Crisp foreground cover */}
@@ -170,6 +183,13 @@ export function HeroBanner({ item, onRead, onDetails }: HeroBannerProps) {
               <Info className="h-4 w-4 text-[var(--steam-accent)]" />
               <span>Details & Review</span>
             </button>
+
+            <AddToBookshelfButton
+              item={item}
+              collections={collections}
+              onToggleCollection={onToggleCollection}
+              onCreateCollection={onCreateCollection}
+            />
           </div>
         </div>
       </div>

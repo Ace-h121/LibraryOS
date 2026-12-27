@@ -276,6 +276,18 @@ export default function App() {
     showToast('Reverted to built-in icon')
   }
 
+  const handleToggleCollection = async (itemId: string, colId: string) => {
+    await libraryApi.toggleItemCollection(itemId, colId)
+    await refreshAll()
+  }
+
+  const handleCreateCollection = async (name: string, desc = '') => {
+    const created = await libraryApi.createCollection(name, desc)
+    await refreshAll()
+    showToast(`Created bookshelf "${name}"`)
+    return created
+  }
+
   const handleRescanAll = async () => {
     try {
       const res = await libraryApi.scanAllWatchedFolders()
@@ -314,11 +326,14 @@ export default function App() {
         ) : view === 'home' ? (
           <HomeView
             items={items}
+            collections={collections}
             appearance={appearance}
             onOpenDetail={openDetail}
             onRead={openItemToRead}
             onOpenImport={() => setImportOpen(true)}
             onViewAllLibrary={() => navigate('library')}
+            onToggleCollection={handleToggleCollection}
+            onCreateCollection={handleCreateCollection}
           />
         ) : view === 'library' ? (
           <LibraryView
@@ -330,15 +345,18 @@ export default function App() {
             selectedCollectionId={selectedCollectionId}
             onSelectCollection={setSelectedCollectionId}
             onOpenDetail={openDetail}
+            onToggleCollection={handleToggleCollection}
+            onBackToCollections={() => {
+              setSelectedCollectionId('')
+              navigate('collections')
+            }}
           />
         ) : view === 'collections' ? (
           <CollectionsView
             collections={collections}
             items={items}
             onCreate={async (name, desc) => {
-              await libraryApi.createCollection(name, desc)
-              await refreshAll()
-              showToast(`Created shelf "${name}"`)
+              await handleCreateCollection(name, desc)
             }}
             onDelete={async (id) => {
               await libraryApi.deleteCollection(id)
@@ -364,10 +382,8 @@ export default function App() {
               await refreshAll()
               showToast('Cover image updated')
             }}
-            onToggleCollection={async (itemId, colId) => {
-              await libraryApi.toggleItemCollection(itemId, colId)
-              await refreshAll()
-            }}
+            onToggleCollection={handleToggleCollection}
+            onCreateCollection={handleCreateCollection}
             onDelete={async (item, deleteManagedFile) => {
               await libraryApi.deleteItem(item.id, deleteManagedFile)
               await refreshAll()
@@ -427,11 +443,14 @@ export default function App() {
         ) : (
           <HomeView
             items={items}
+            collections={collections}
             appearance={appearance}
             onOpenDetail={openDetail}
             onRead={openItemToRead}
             onOpenImport={() => setImportOpen(true)}
             onViewAllLibrary={() => navigate('library')}
+            onToggleCollection={handleToggleCollection}
+            onCreateCollection={handleCreateCollection}
           />
         )}
       </main>

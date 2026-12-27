@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useState } from 'react'
+import { AddToBookshelfButton } from '../components/AddToBookshelfButton'
 import { EditMetaModal } from '../components/EditMetaModal'
 import { ReviewEditor } from '../components/ReviewEditor'
 import {
@@ -37,6 +38,7 @@ interface ItemDetailViewProps {
   onUpdateMetadata: (input: UpdateMetadataInput) => Promise<void>
   onPickCover: () => Promise<void>
   onToggleCollection: (itemId: string, collectionId: string) => Promise<void>
+  onCreateCollection: (name: string) => Promise<Collection>
   onDelete: (item: Item, deleteManagedFile: boolean) => Promise<void>
 }
 
@@ -55,6 +57,7 @@ export function ItemDetailView({
   onUpdateMetadata,
   onPickCover,
   onToggleCollection,
+  onCreateCollection,
   onDelete,
 }: ItemDetailViewProps) {
   const [editingMeta, setEditingMeta] = useState(false)
@@ -67,22 +70,25 @@ export function ItemDetailView({
   return (
     <div className="pb-16">
       {/* Hero Banner */}
-      <div className="relative overflow-hidden border-b border-white/8 bg-[var(--steam-bg)]">
-        {item.coverUrl ? (
-          <img
-            src={`${item.coverUrl}?v=${encodeURIComponent(item.updatedAt)}`}
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-30 blur-2xl"
-          />
-        ) : (
-          <div
-            className={`pointer-events-none absolute inset-0 bg-gradient-to-br opacity-45 ${placeholderGradient(
-              item.title,
-            )}`}
-          />
-        )}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[var(--steam-bg)] via-[var(--steam-bg)]/70 to-[var(--steam-bg)]/30" />
+      <div className="relative border-b border-white/8 bg-[var(--steam-bg)]">
+        {/* Clip only the blurred backdrop so the Add to Bookshelf popover floats freely */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          {item.coverUrl ? (
+            <img
+              src={`${item.coverUrl}?v=${encodeURIComponent(item.updatedAt)}`}
+              alt=""
+              aria-hidden="true"
+              className="h-full w-full scale-110 object-cover opacity-30 blur-2xl"
+            />
+          ) : (
+            <div
+              className={`h-full w-full bg-gradient-to-br opacity-45 ${placeholderGradient(
+                item.title,
+              )}`}
+            />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-[var(--steam-bg)] via-[var(--steam-bg)]/70 to-[var(--steam-bg)]/30" />
+        </div>
 
         <div className="relative z-10 px-8 pt-6 pb-8">
           <button
@@ -205,6 +211,13 @@ export function ItemDetailView({
                   <Edit3 className="h-4 w-4 text-[var(--steam-accent)]" />
                   Edit Info
                 </button>
+
+                <AddToBookshelfButton
+                  item={item}
+                  collections={collections}
+                  onToggleCollection={onToggleCollection}
+                  onCreateCollection={onCreateCollection}
+                />
 
                 <button
                   onClick={() => setConfirmDelete(true)}

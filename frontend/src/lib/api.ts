@@ -29,6 +29,13 @@ interface WailsRuntime {
   Events: {
     On: (eventName: string, callback: (ev: { data: unknown }) => void) => () => void
   }
+  Window?: {
+    ToggleFullscreen: () => Promise<void>
+    IsFullscreen: () => Promise<boolean>
+  }
+  Application?: {
+    Quit: () => Promise<void>
+  }
 }
 
 declare global {
@@ -147,4 +154,39 @@ export const settingsApi = {
     call<Record<string, string>>(SETTINGS_SVC, 'PickAndSetBrandIcon'),
   clearBrandIcon: (fallbackKind: string) =>
     call<Record<string, string>>(SETTINGS_SVC, 'ClearBrandIcon', fallbackKind),
+}
+
+// ---------------------------------------------------------------------------
+// Native Window Controls (Wails v3 runtime)
+// ---------------------------------------------------------------------------
+
+export const windowApi = {
+  isFullscreen: async (): Promise<boolean> => {
+    if (window.wails?.Window?.IsFullscreen) {
+      return window.wails.Window.IsFullscreen()
+    }
+    return Boolean(document.fullscreenElement)
+  },
+  toggleFullscreen: async (): Promise<boolean> => {
+    if (window.wails?.Window?.ToggleFullscreen) {
+      await window.wails.Window.ToggleFullscreen()
+      if (window.wails.Window.IsFullscreen) {
+        return window.wails.Window.IsFullscreen()
+      }
+      return false
+    }
+    if (document.fullscreenElement) {
+      await document.exitFullscreen()
+      return false
+    }
+    await document.documentElement.requestFullscreen()
+    return true
+  },
+  quitApp: async (): Promise<void> => {
+    if (window.wails?.Application?.Quit) {
+      await window.wails.Application.Quit()
+    } else {
+      window.close()
+    }
+  },
 }

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ImportModal } from './components/ImportModal'
 import { QuickMenu } from './components/QuickMenu'
 import { TopBar } from './components/TopBar'
-import { libraryApi, onWailsEvent, profileApi, settingsApi } from './lib/api'
+import { libraryApi, onWailsEvent, profileApi, settingsApi, windowApi } from './lib/api'
 import {
   appearanceToSettings,
   applyAppearanceToDOM,
@@ -153,6 +153,11 @@ export default function App() {
   // Global keyboard shortcuts (inactive while fullscreen reader is open or typing in an input).
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'F11') {
+        e.preventDefault()
+        void windowApi.toggleFullscreen()
+        return
+      }
       if (readingItemId) return
       const tag = (e.target as HTMLElement | null)?.tagName
       const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'

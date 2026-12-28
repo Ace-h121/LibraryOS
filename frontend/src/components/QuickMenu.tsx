@@ -1,11 +1,16 @@
 import {
   FolderPlus,
   Keyboard,
+  Maximize2,
+  Minimize2,
+  Power,
   RefreshCw,
   Settings,
   User,
   X,
 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { windowApi } from '../lib/api'
 import type { AppView, ReadingStats } from '../types/models'
 
 interface QuickMenuProps {
@@ -29,7 +34,27 @@ export function QuickMenu({
   onOpenImport,
   onRescan,
 }: QuickMenuProps) {
+  const [isFullscreen, setIsFullscreen] = useState(false)
+
+  // Refresh fullscreen status whenever the Quick Menu opens.
+  useEffect(() => {
+    if (!open) return
+    windowApi
+      .isFullscreen()
+      .then(setIsFullscreen)
+      .catch(() => {})
+  }, [open])
+
   if (!open) return null
+
+  const handleToggleFullscreen = async () => {
+    try {
+      const next = await windowApi.toggleFullscreen()
+      setIsFullscreen(next)
+    } catch {
+      // Ignore if host windowing environment blocks fullscreen.
+    }
+  }
 
   return (
     <div
@@ -115,9 +140,35 @@ export function QuickMenu({
             </div>
             <ShortcutRow keys="/" desc="Focus library search" />
             <ShortcutRow keys="Tab" desc="Toggle quick menu" />
+            <ShortcutRow keys="F11" desc="Toggle fullscreen" />
             <ShortcutRow keys="Esc" desc="Close reader or modal" />
             <ShortcutRow keys="← / →" desc="Turn pages in reader" />
           </div>
+        </div>
+
+        {/* SteamOS-style bottom window controls */}
+        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-white/8 bg-[var(--steam-bg)]/60 p-4">
+          <button
+            type="button"
+            onClick={() => void handleToggleFullscreen()}
+            className="flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-[var(--steam-bg-elevated)] px-3 py-2.5 text-xs font-medium text-[#e6edf5] transition hover:border-[var(--steam-accent)] hover:text-white"
+          >
+            {isFullscreen ? (
+              <Minimize2 className="h-4 w-4 text-[var(--steam-accent)]" />
+            ) : (
+              <Maximize2 className="h-4 w-4 text-[var(--steam-accent)]" />
+            )}
+            <span>{isFullscreen ? 'Exit Full' : 'Fullscreen'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void windowApi.quitApp()}
+            className="flex items-center justify-center gap-2 rounded-lg border border-rose-500/25 bg-rose-950/35 px-3 py-2.5 text-xs font-medium text-rose-200 transition hover:border-rose-400/60 hover:bg-rose-900/55 hover:text-white"
+          >
+            <Power className="h-4 w-4" />
+            <span>Close App</span>
+          </button>
         </div>
       </aside>
     </div>

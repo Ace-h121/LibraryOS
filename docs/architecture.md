@@ -13,16 +13,16 @@ flowchart LR
 
     subgraph Wails["Wails v3 Host (main.go)"]
         Asset["BundledAssetFileServer (serves frontend/dist + /wails/runtime.js)"]
-        MW["internal/server/media.go (/local/book/:id, /local/cover/:id, /local/avatar)"]
+        MW["internal/server/media.go (/local/book/:id, /local/comic/:id/*, /local/cover/:id, /local/avatar, /local/brand-icon)"]
         Bindings["Service Registry (Library, Profile, Settings)"]
     end
 
     subgraph Core["internal/ Go Packages"]
         Lib["library/ (importer, scanner, service)"]
         Prof["profile/ (ratings, reviews, stats, JSON backup)"]
-        Meta["metadata/ (epub, cbz, text, partial SHA-256)"]
+        Meta["metadata/ (epub, cbz, cbt, cbr, text, partial SHA-256)"]
         Launch["launcher/ (cross-OS exec.Command)"]
-        Set["settings/ (KV store)"]
+        Set["settings/ (KV store + brand icon)"]
         DB[("SQLite via modernc.org/sqlite")]
     end
 
@@ -50,12 +50,12 @@ flowchart LR
 | :--- | :--- |
 | `internal/paths` | Computes and creates OS-standard data directories (`library.db`, `covers/`, `books/`, `avatars/`). Accepts an override root for isolated unit tests. |
 | `internal/db` | Opens SQLite in WAL mode (`SetMaxOpenConns(1)` to avoid lock contention), enables foreign keys, runs idempotent schema migrations, and defines shared JSON models. |
-| `internal/metadata` | Pure-Go format detection, `PartialSHA256` hashing (file size + first/last 1 MiB for fast dedupe on huge files), cover saving, and extractors for `epub`, `cbz`, `txt`, `md`, and `html`. |
+| `internal/metadata` | Pure-Go format detection, `PartialSHA256` hashing (file size + first/last 1 MiB for fast dedupe on huge files), cover/image saving (`SaveManagedImage`), and extractors for `epub`, `cbz`, `cbt`, `cbr` (`rardecode/v2` + ZIP fallback + comic page streaming), `txt`, `md`, and `html`. |
 | `internal/library` | Hybrid importer (`reference` in-place vs `managed` copy into `books/`), recursive folder scanner, missing-file reconciliation, search/filter/sort queries, collections CRUD, and progress saving. |
 | `internal/profile` | Single local profile (`id = 1`), avatar management, review/rating validation (`0.5–5.0` half-stars, max 2,000 chars), stats aggregation, and portable JSON backup export/import. |
 | `internal/launcher` | Cross-OS external file launcher (`xdg-open`, `open`, `rundll32 url.dll,FileProtocolHandler`, or custom binary). Always passes arguments directly to `exec.Command` (no shell interpolation). |
-| `internal/server` | `application.Middleware` intercepting `/local/book/{id}`, `/local/cover/{id}`, and `/local/avatar`. Streams books via `http.ServeContent` so `pdf.js` can use HTTP Range requests. |
-| `internal/settings` | Simple SQLite key-value store for defaults, reader typography prefs, and per-format external reader overrides. |
+| `internal/server` | `MediaHandler.Middleware` intercepting `/local/book/{id}`, `/local/comic/{id}/pages`, `/local/comic/{id}/page/{name}`, `/local/cover/{id}`, `/local/avatar`, and `/local/brand-icon`. Streams books via `http.ServeContent` so `pdf.js` can use HTTP Range requests. |
+| `internal/settings` | Simple SQLite key-value store for defaults, theme/appearance prefs, custom top-left brand icon management, reader typography prefs, and per-format external reader overrides. |
 
 ### Security Model for `/local/*`
 - Endpoints accept **only SQLite item IDs**, never filesystem paths.
@@ -83,10 +83,12 @@ Three things must stay aligned for frontend-to-Go calls to work:
 - `App.tsx` — Central state container, navigation history, global keyboard shortcuts (`/` search, `Tab` quick menu, `Esc` back/close), OS drag-and-drop toast/refresh, and fullscreen reader mount.
 - `lib/api.ts` — Typed wrappers around `window.wails.Call.ByName` and `window.wails.Events.On`.
 - `lib/format.ts` — Shared formatting helpers (bytes, relative dates, status chips, format badge colors, placeholder cover gradients).
-- `components/` — Reusable SteamOS visual primitives (`TopBar`, `HeroBanner`, `BookCarousel`, `BookCard`, `StarRating`, `ReviewEditor`, `ImportModal`, `EditMetaModal`, `QuickMenu`).
+- `lib/theme.ts` — Theme presets, color customization CSS variables (`--steam-*`), card density/radius sizing helpers, and custom brand name/icon settings.
+- `components/` — Reusable SteamOS visual primitives (`TopBar`, `BrandIcon`, `HeroBanner`, `BookCarousel`, `BookCard`, `StarRating`, `ReviewEditor`, `ImportModal`, `EditMetaModal`, `QuickMenu` with fullscreen & quit controls, `AppearanceSettings`, `SteamSelect`, `AddToBookshelfButton`, `AddBooksToShelfModal`).
 - `views/` — Top-level screens (`HomeView`, `LibraryView`, `CollectionsView`, `ItemDetailView`, `ProfileView`, `SettingsView`).
 - `reader/` — Fullscreen offline reader shell and format engines:
-  - `FoliateReader.tsx` — wraps `foliate-js`'s `<foliate-view>` custom element (`epub`, `mobi`, `azw`, `azw3`, `kf8`, `fb2`, `cbz`).
+  - `FoliateReader.tsx` — wraps `foliate-js`'s `<foliate-view>` custom element (`epub`, `mobi`, `azw`, `azw3`, `kf8`, `fb2`, `cbz`, `cbt`, `cbr`).
+  - `tarLoader.ts` — lightweight browser-side POSIX/USTAR `.tar` loader used to feed `.cbt` archives to `foliate-js`'s comic reader.
   - `PdfReader.tsx` — wraps `pdfjs-dist` with a locally bundled worker (`?url` import) and lazy page-1 cover thumbnail generation.
   - `TextReader.tsx` — renders `txt`, `md` (`marked`), and `html` sanitized via `DOMPurify`.
 

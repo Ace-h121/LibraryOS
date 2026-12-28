@@ -51,14 +51,28 @@ Wails v3 recognizes the `production` build tag (switches to the minified runtime
 
 ### Option A: Docker / Podman (Recommended for Portable Binaries)
 
-Uses the multi-stage [Dockerfile.linux](../building/Dockerfile.linux) (Node 22 + pnpm in stage 1, Ubuntu + Go + GTK/WebKitGTK in stage 2) and exports only `dist/libraryos` with zero host build dependencies:
+Uses the multi-stage [Dockerfile.linux](../building/Dockerfile.linux) and [`.dockerignore`](../.dockerignore) to produce a clean `dist/libraryos` with zero host build dependencies (supports either `docker` or `podman`):
 
 ```bash
 ./building/build-linux-docker.sh          # Ubuntu 24.04 (GTK4 + WebKitGTK 6.0)
 ./building/build-linux-docker.sh --gtk3   # Ubuntu 22.04 (GTK3 + WebKit2GTK 4.1 — widest compat)
 ```
 
-> On NixOS, this avoids linking against `/nix/store`, producing a standard glibc binary that runs on Ubuntu, Debian, Fedora, and Arch (with matching GTK/WebKitGTK runtime libraries).
+```mermaid
+flowchart LR
+    Host["build-linux-docker.sh"] --> Ignore[".dockerignore"]
+    Ignore --> S1["Stage 1: frontend\nnode:22-bookworm-slim\n(pnpm install + build)"]
+    Ignore --> S2["Stage 2: builder\nubuntu:24.04 or 22.04\n(Go 1.26.0 + GTK/WebKitGTK)"]
+    S1 -->|"frontend/dist"| S2
+    S2 -->|"/out/libraryos"| S3["Stage 3: export\nFROM scratch"]
+    S3 -->|"--output type=local"| Out["dist/libraryos"]
+```
+
+- **Stage 1 (`frontend`)**: installs `pnpm` via `npm`, copies only lockfile/config first (so Go-only changes reuse the cached `node_modules` layer), and runs `pnpm run build`.
+- **Stage 2 (`builder`)**: installs native GTK/WebKitGTK dev headers and the official Go `1.26.0` tarball (avoiding glibc mismatches on Ubuntu 22.04), caches `go mod download`, copies `frontend/dist` from Stage 1, and builds with `CGO_ENABLED=1 -ldflags="-s -w"`.
+- **Stage 3 (`export`)**: `FROM scratch` so `docker build --output type=local,dest=dist` writes only `dist/libraryos` without leaving a container behind.
+- **Target machine**: needs only the matching runtime libraries (`./building/install-linux-deps.sh --runtime`, plus `--gtk3` if built with `--gtk3`).
+- **NixOS note**: start the Docker daemon first (`sudo systemctl start docker`) if it isn't running. Unlike `build-linux.sh`, the Docker binary links against standard glibc instead of `/nix/store`.
 
 ### Option B: Native Build Prerequisites
 

@@ -5,7 +5,7 @@ This guide gets you from a fresh clone to building, running, and testing **Libra
 ## Prerequisites
 
 - **Go** `1.26+`
-- **Node.js** `22+` and **`pnpm`**
+- **Node.js** `22.13+` and **`pnpm`** (required by `pdfjs-dist 5` and `vite 6`)
 - **OS WebView dependencies**:
   - **Linux**: `gtk4`, `webkitgtk-6.0`, `libsoup-3`, `glib`, `pkg-config`
   - **macOS**: Xcode Command Line Tools (`xcode-select --install`)
@@ -33,13 +33,16 @@ go run .
 
 ### Debian / Ubuntu / Fedora / Arch
 
-Install the GTK4 + WebKitGTK 6.0 dependencies automatically (or see [Building Full Binaries](building.md) for manual commands and runtime-only packages):
+Install the GTK4 + WebKitGTK 6.0 headers, Node.js `22.13+`, and `pnpm` automatically (or see [Building Full Binaries](building.md) for the Docker/Podman build option, manual commands, and runtime-only packages):
 
 ```bash
 ./building/install-linux-deps.sh
 cd frontend && pnpm install && pnpm run build && cd ..
 go run .
 ```
+
+> [!TIP]
+> To produce a portable Linux binary without installing host build deps, use `./building/build-linux-docker.sh` (or `--gtk3` for Ubuntu 22.04 compatibility). See [Building Full Binaries](building.md).
 
 ### macOS & Windows
 
@@ -98,4 +101,4 @@ Check two things in the codebase:
 Run Go commands that compile `main.go` inside `nix-shell` so `pkg-config`, GTK4, and WebKitGTK 6.0 are on `PATH` and `PKG_CONFIG_PATH`. Pure-Go unit tests (`go test ./internal/...`) run even outside `nix-shell`.
 
 ### `ERR_PNPM_IGNORED_BUILDS` on `pnpm install`
-`esbuild` is safe to allow if prompted (`pnpm approve-builds`).
+`frontend/pnpm-workspace.yaml` already approves `esbuild` (`allowBuilds: esbuild: true`). If prompted after adding a new native package, run `pnpm approve-builds`.

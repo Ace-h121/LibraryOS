@@ -115,7 +115,7 @@ All backend code lives in small, single-purpose Go packages. None of the `intern
 | Function | File | What it does |
 | :--- | :--- | :--- |
 | `DetectFormat(path)` | `extract.go` | Maps file extensions (including `.fb2.zip`) to normalized format strings and MIME types. |
-| `Extract(path)` | `extract.go` | Dispatches to `extractEPUB`, `extractCBZ`, or `extractText`; falls back gracefully to `TitleFromFilename` so corrupted/minimal metadata never blocks import. |
+| `Extract(path)` | `extract.go` | Dispatches to `extractEPUB`, `extractCBZ`, `extractCBT`, `extractCBR`, or `extractText`; falls back gracefully to `TitleFromFilename` so corrupted/minimal metadata never blocks import. |
 | `TitleFromFilename(path)` | `extract.go` | Strips extensions and replaces `_`/`.` separators with spaces for clean fallback titles. |
 | `SortTitle(title)` | `extract.go` | Lowercases and strips leading English articles (`the`, `a`, `an`) for natural alphabetical sorting. |
 | `SaveCover(coversDir, id, data, ext)` | `extract.go` | Thin wrapper around `SaveManagedImage` for new item covers. |
@@ -125,6 +125,8 @@ All backend code lives in small, single-purpose Go packages. None of the `intern
 | `extractEPUB(filePath)` | `epub.go` | Reads `META-INF/container.xml`, parses the `.opf` XML for Dublin Core metadata, finds cover art (OPF3 `cover-image`, OPF2 `<meta name="cover">`, or filename heuristic). |
 | `stripSimpleHTML(s)` | `epub.go` | Removes HTML tags, runs stdlib `html.UnescapeString`, and collapses whitespace. |
 | `extractCBZ(filePath)` | `cbz.go` | Counts non-hidden image entries inside a ZIP comic archive and extracts the first alphabetically sorted image as the cover. |
+| `extractCBT(filePath)` | `cbt.go` | Streams a `.tar` comic archive via `archive/tar`, counting regular image entries and extracting the first alphabetically sorted image as the cover. |
+| `extractCBR(filePath)` / `ListCBRPages` / `ReadCBRPage` | `cbr.go` | Extracts covers, lists pages, and streams individual page images from `.cbr` archives via `github.com/nwaples/rardecode/v2` with automatic ZIP-magic (`PK\x03\x04`) fallback for misnamed `.cbz` files and lowercase extension normalization for `foliate-js`. |
 | `extractText(filePath, format)` | `text.go` | Reads the first 64 KiB to extract `<title>` (HTML) or the first `# Heading` (Markdown). |
 
 ### `internal/library` — Importing, Scanning, Queries & Bookshelves
@@ -166,7 +168,7 @@ All backend code lives in small, single-purpose Go packages. None of the `intern
 | `settings.GetAll` / `Get` / `Set` / `SetMany` | `settings/service.go` | SQLite key-value preference store (used for theme colors, brand icon, card density, reader prefs, and external app overrides). |
 | `settings.PickAndSetBrandIcon` / `SetBrandIconFromPath` / `ClearBrandIcon` | `settings/service.go` | Manages the custom top-left brand icon file via `metadata.SaveManagedImage`, busts image caches via `ui_brand_icon_updated`, and cleans up stale files. |
 | `launcher.OpenExternal(filePath, customApp)` | `launcher/launcher.go` | Cross-OS launcher using `exec.Command` directly (no shell): custom binary if set, else `xdg-open` / `open` / `rundll32`. |
-| `server.MediaHandler.Middleware` | `server/media.go` | Intercepts `GET`/`HEAD` requests under `/local/*` (rejects others with `405`). Dispatches to `serveBook` (`http.ServeContent` w/ Range support), `serveCover`, and `serveQueryAsset` (avatar + brand icon). |
+| `server.MediaHandler.Middleware` | `server/media.go` | Intercepts `GET`/`HEAD` requests under `/local/*` (rejects others with `405`). Dispatches to `serveBook` (`http.ServeContent` w/ Range support), `serveComic` (`/local/comic/{id}/pages` & `/local/comic/{id}/page/{name}`), `serveCover`, and `serveQueryAsset` (avatar + brand icon). |
 | `serveConfinedFile` / `isSafeID` / `isWithinDir` | `server/media.go` | Security guards ensuring only safe alphanumeric IDs are queried and served files stay strictly inside their allowed directory (rejects `..` and `.`). |
 
 ---
@@ -214,7 +216,7 @@ flowchart TD
     Views --> SettingsView["SettingsView.tsx"]
     SettingsView --> Appearance["AppearanceSettings.tsx<br/>presets, color pickers, BrandIcon, live card preview"]
 
-    ReaderShell --> Foliate["FoliateReader.tsx<br/>EPUB / MOBI / AZW3 / FB2 / CBZ"]
+    ReaderShell --> Foliate["FoliateReader.tsx<br/>EPUB / MOBI / AZW3 / FB2 / CBZ / CBT / CBR"]
     ReaderShell --> Pdf["PdfReader.tsx<br/>pdfjs-dist w/ local worker"]
     ReaderShell --> Text["TextReader.tsx<br/>TXT / MD / sanitized HTML"]
 ```
@@ -235,7 +237,7 @@ flowchart TD
 | Rating stars or short review box | `StarRating.tsx` + `ReviewEditor.tsx` |
 | Fullscreen / Close App buttons or shortcuts list | `frontend/src/components/QuickMenu.tsx` |
 | Appearance customization studio | `frontend/src/components/AppearanceSettings.tsx` |
-| EPUB dark mode CSS or iframe arrow-key forwarding | `frontend/src/reader/FoliateReader.tsx` |
+| EPUB dark mode CSS, iframe arrow-key forwarding, or CBT/CBR loading | `frontend/src/reader/FoliateReader.tsx` + `tarLoader.ts` |
 | PDF zoom, page jump, or page-1 cover thumbnail generation | `frontend/src/reader/PdfReader.tsx` |
 | Markdown / plain text / HTML reading & sanitization | `frontend/src/reader/TextReader.tsx` |
 

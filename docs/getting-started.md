@@ -42,7 +42,7 @@ go run .
 ```
 
 > [!TIP]
-> To produce a portable Linux binary without installing host build deps, use `./building/build-linux-docker.sh` (or `--gtk3` for Ubuntu 22.04 compatibility). See [Building Full Binaries](building.md).
+> To build portable binaries without installing host build deps, use `./building/build-linux-docker.sh` (add `--gtk3` for Ubuntu 22.04 compatibility) or `./building/build-windows-docker.sh` (add `--arm64` for Windows ARM64). See [Building Full Binaries](building.md).
 
 ### macOS & Windows
 

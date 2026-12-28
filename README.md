@@ -45,7 +45,16 @@ wails3 build
 ./building/build-linux.sh
 ```
 
-### macOS & Windows
+### Cross-Build Windows via Docker / Podman
+
+```bash
+./building/build-windows-docker.sh          # dist/libraryos.exe (amd64)
+./building/build-windows-docker.sh --arm64  # dist/libraryos-arm64.exe (arm64)
+```
+
+Windows builds automatically embed the app icon, version info, and `asInvoker` manifest from `rsrc_windows_*.syso` (source config in `winres/`). See [Building Full Binaries](docs/building.md) for regeneration and code-signing notes.
+
+### macOS & Windows (Native)
 
 Install Go, Node.js 22+, `pnpm`, and the `wails3` CLI (on Windows, WebView2 runtime is used automatically; on macOS, Xcode Command Line Tools provide WebKit). Run:
 

@@ -19,6 +19,7 @@ Ready-to-run scripts live in [`building/`](../building/) (all accept `--skip-fro
 | [build-macos.sh](../building/build-macos.sh) | macOS (`dist/LibraryOS.app`) | Supports `--arm64`, `--amd64`, `--universal` |
 | [build-windows.ps1](../building/build-windows.ps1) | Windows (`dist\libraryos.exe`) | Native PowerShell build; supports `-Arch arm64` |
 | [build-windows-cross.sh](../building/build-windows-cross.sh) | Windows (`dist/libraryos.exe`) | Cross-compiles from Linux/macOS with `CGO_ENABLED=0` |
+| [build-windows-docker.sh](../building/build-windows-docker.sh) | Windows via Docker/Podman (`dist/libraryos.exe`) | Cross-compiles in container (`--amd64` / `--arm64`); skips Ubuntu/GTK stage |
 
 ---
 
@@ -60,17 +61,21 @@ Uses the multi-stage [Dockerfile.linux](../building/Dockerfile.linux) and [`.doc
 
 ```mermaid
 flowchart LR
-    Host["build-linux-docker.sh"] --> Ignore[".dockerignore"]
-    Ignore --> S1["Stage 1: frontend\nnode:22-bookworm-slim\n(pnpm install + build)"]
-    Ignore --> S2["Stage 2: builder\nubuntu:24.04 or 22.04\n(Go 1.26.0 + GTK/WebKitGTK)"]
+    Ignore[".dockerignore"] --> S1["Stage 1: frontend\nnode:22-bookworm-slim\n(pnpm install + build)"]
+    Ignore --> S2["Stage 2: builder (Linux)\nubuntu:24.04 or 22.04\n(Go 1.26.0 + GTK/WebKitGTK)"]
+    Ignore --> S4["Stage 4: windows-builder\ngolang:1.26-bookworm\n(CGO_ENABLED=0)"]
     S1 -->|"frontend/dist"| S2
-    S2 -->|"/out/libraryos"| S3["Stage 3: export\nFROM scratch"]
-    S3 -->|"--output type=local"| Out["dist/libraryos"]
+    S1 -->|"frontend/dist"| S4
+    S2 -->|"/out/libraryos"| S3["Stage 3: export\n(--target export)"]
+    S4 -->|"/out/libraryos*.exe"| S5["Stage 5: export-windows\n(--target export-windows)"]
+    S3 --> OutL["dist/libraryos"]
+    S5 --> OutW["dist/libraryos.exe\n(or -arm64.exe)"]
 ```
 
 - **Stage 1 (`frontend`)**: installs `pnpm` via `npm`, copies only lockfile/config first (so Go-only changes reuse the cached `node_modules` layer), and runs `pnpm run build`.
 - **Stage 2 (`builder`)**: installs native GTK/WebKitGTK dev headers and the official Go `1.26.0` tarball (avoiding glibc mismatches on Ubuntu 22.04), caches `go mod download`, copies `frontend/dist` from Stage 1, and builds with `CGO_ENABLED=1 -ldflags="-s -w"`.
 - **Stage 3 (`export`)**: `FROM scratch` so `docker build --output type=local,dest=dist` writes only `dist/libraryos` without leaving a container behind.
+- **Stage 4 (`windows-builder`) & Stage 5 (`export-windows`)**: cross-compiles pure-Go `libraryos.exe` (`--amd64` default) or `libraryos-arm64.exe` (`--arm64`) using `golang:1.26-bookworm` with `CGO_ENABLED=0 -ldflags="-H windowsgui -s -w"`. BuildKit skips Stage 2 completely when targeting Windows.
 - **Target machine**: needs only the matching runtime libraries (`./building/install-linux-deps.sh --runtime`, plus `--gtk3` if built with `--gtk3`).
 - **NixOS note**: start the Docker daemon first (`sudo systemctl start docker`) if it isn't running. Unlike `build-linux.sh`, the Docker binary links against standard glibc instead of `/nix/store`.
 
@@ -196,6 +201,19 @@ EOF
 - **WebView2 Runtime** (preinstalled on Windows 11 and modern Windows 10)
 - Build runs cleanly with standard PowerShell or Command Prompt (no Visual Studio C++ compiler required for Wails v3 on Windows).
 
+### Embedded Windows Resources (`winres/` & `rsrc_windows_*.syso`)
+
+LibraryOS embeds an app icon, `asInvoker` + `per monitor v2` DPI + Common Controls v6 + long-path-aware manifest, and `RT_VERSION` file metadata (`ProductName`, `FileDescription`, `FileVersion`, `Copyright`) via `rsrc_windows_amd64.syso` and `rsrc_windows_arm64.syso` at the repository root. Every Windows build (`go build`, `build-windows.ps1`, `build-windows-cross.sh`, and `build-windows-docker.sh`) links them automatically.
+
+After editing [winres/icon.png](../winres/icon.png) or [winres/winres.json](../winres/winres.json) (e.g., bumping the version), regenerate both `.syso` files:
+
+```bash
+go run github.com/tc-hib/go-winres@v0.3.3 make --in winres/winres.json --arch amd64,arm64
+```
+
+> [!NOTE]
+> Embedded metadata and an `asInvoker` manifest help reduce bare-binary heuristic false positives, but Windows SmartScreen still warns on unsigned executables. Public releases should be code-signed (e.g., Azure Trusted Signing, Certum OSS, or an OV/EV cert).
+
 ### Build Command (PowerShell)
 
 ```powershell
@@ -209,7 +227,16 @@ Set-Location ..
 go build -tags production -ldflags="-H windowsgui -s -w" -o dist\libraryos.exe .
 ```
 
-### Cross-Compiling Windows from Linux/macOS (Experimental)
+### Cross-Compiling Windows via Docker / Podman
+
+Reuses the shared `frontend` stage in [Dockerfile.linux](../building/Dockerfile.linux) and skips the Ubuntu/GTK stage completely (`--target export-windows`), requiring zero host Go/Node/pnpm setup:
+
+```bash
+./building/build-windows-docker.sh          # Windows amd64 -> dist/libraryos.exe
+./building/build-windows-docker.sh --arm64  # Windows arm64 -> dist/libraryos-arm64.exe
+```
+
+### Cross-Compiling Windows from Linux/macOS (Host Toolchain)
 
 Because Wails v3 uses native Windows APIs via Go syscalls rather than CGo, you can often produce `libraryos.exe` directly from Linux/macOS after building `frontend/dist`:
 

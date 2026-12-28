@@ -18,15 +18,50 @@ interface FoliateReaderProps {
   onError: (message: string) => void
 }
 
-const THEME_CSS: Record<ReaderPrefs['theme'], { bg: string; fg: string; link: string }> = {
-  dark: { bg: '#0e141b', fg: '#dce5ef', link: '#66c0f4' },
-  sepia: { bg: '#f4ecd8', fg: '#3b2f21', link: '#8c5319' },
-  light: { bg: '#fafafa', fg: '#1d242b', link: '#1a6fb5' },
+interface ThemePalette {
+  bg: string
+  fg: string
+  muted: string
+  link: string
+  surface: string
+  border: string
+}
+
+const THEME_CSS: Record<ReaderPrefs['theme'], ThemePalette> = {
+  dark: {
+    bg: '#0e141b',
+    fg: '#dce5ef',
+    muted: '#9fb0c4',
+    link: '#66c0f4',
+    surface: 'rgba(255, 255, 255, 0.06)',
+    border: 'rgba(220, 229, 239, 0.22)',
+  },
+  sepia: {
+    bg: '#f4ecd8',
+    fg: '#3b2f21',
+    muted: '#6b5842',
+    link: '#8c5319',
+    surface: 'rgba(59, 47, 33, 0.06)',
+    border: 'rgba(59, 47, 33, 0.22)',
+  },
+  light: {
+    bg: '#fafafa',
+    fg: '#1d242b',
+    muted: '#52606d',
+    link: '#1a6fb5',
+    surface: 'rgba(29, 36, 43, 0.05)',
+    border: 'rgba(29, 36, 43, 0.18)',
+  },
 }
 
 /**
- * Generates CSS injected into foliate-js's isolated book iframe so typography
- * and color theme match the user's reader preferences across EPUB/MOBI/AZW3/FB2.
+ * Generates CSS injected AFTER the EPUB's own stylesheets inside foliate-js's iframe.
+ *
+ * Why override child elements and not just `html, body`:
+ * Many EPUBs (especially Project Gutenberg) hardcode dark text (`color: #000`) or
+ * bright callout boxes (`background-color: #e6e6fa` on Transcriber's Notes). Without
+ * overriding descendants, dark text disappears in dark mode and light boxes render
+ * white text on a bright lavender/white background.
  */
 function buildBookCSS(prefs: ReaderPrefs): string {
   const t = THEME_CSS[prefs.theme]
@@ -40,17 +75,111 @@ function buildBookCSS(prefs: ReaderPrefs): string {
       color-scheme: ${prefs.theme === 'dark' ? 'dark' : 'light'};
     }
     html, body {
-      background: ${t.bg} !important;
+      background-color: ${t.bg} !important;
       color: ${t.fg} !important;
       font-family: ${font} !important;
       font-size: ${prefs.fontSize}px !important;
       line-height: ${prefs.lineHeight} !important;
     }
-    a, a:link, a:visited {
+
+    /* Force readable foreground color & subtle borders on publisher-styled elements.
+       Font-size is intentionally NOT overridden on descendants so heading/sup/small
+       hierarchy stays intact. */
+    body,
+    body *:not(a):not(img):not(svg):not(path):not(rect):not(circle):not(polygon) {
+      color: ${t.fg} !important;
+      border-color: ${t.border} !important;
+    }
+
+    /* Strip hardcoded light/dark box backgrounds (e.g., Gutenberg note boxes)
+       while preserving transparent layout and media elements. */
+    body div,
+    body section,
+    body article,
+    body aside,
+    body main,
+    body header,
+    body footer,
+    body nav,
+    body p,
+    body span,
+    body table,
+    body thead,
+    body tbody,
+    body tfoot,
+    body tr,
+    body td,
+    body th,
+    body ul,
+    body ol,
+    body li,
+    body dl,
+    body dt,
+    body dd,
+    body figure,
+    body figcaption,
+    body fieldset,
+    body h1,
+    body h2,
+    body h3,
+    body h4,
+    body h5,
+    body h6 {
+      background-color: transparent !important;
+      box-shadow: none !important;
+      text-shadow: none !important;
+    }
+
+    /* Give intentional callout containers subtle, theme-matched surfaces. */
+    body blockquote,
+    body .transnote,
+    body .tnote,
+    body .note,
+    body .sidebar,
+    body aside,
+    body pre {
+      background-color: ${t.surface} !important;
+      border-radius: 6px;
+    }
+
+    body code,
+    body kbd {
+      background-color: ${t.surface} !important;
+    }
+
+    body mark {
+      background-color: ${prefs.theme === 'dark' ? 'rgba(250, 204, 21, 0.28)' : 'rgba(250, 204, 21, 0.45)'} !important;
+      color: ${t.fg} !important;
+    }
+
+    body hr {
+      border-color: ${t.border} !important;
+      background-color: ${t.border} !important;
+    }
+
+    body a,
+    body a:link,
+    body a:visited,
+    body a * {
       color: ${t.link} !important;
     }
-    img {
-      max-width: 100%;
+
+    body figcaption,
+    body .caption {
+      color: ${t.muted} !important;
+    }
+
+    /* Ensure images never clip past column edges. */
+    body img,
+    body svg {
+      max-width: 100% !important;
+      height: auto;
+    }
+
+    /* Keep superscript footnotes clean without inflating line height. */
+    body sup,
+    body sub {
+      line-height: 0;
     }
   `
 }
@@ -126,6 +255,31 @@ export const FoliateReader = forwardRef<ReaderHandle, FoliateReaderProps>(
             const pct = Math.max(0, Math.min(100, (detail.fraction ?? 0) * 100))
             const loc = detail.cfi ?? String(detail.fraction ?? 0)
             callbacksRef.current.onProgress(loc, pct)
+          })
+
+          // Forward keyboard shortcuts from inside each chapter's iframe back to the reader.
+          // Clicking anywhere on the book text moves focus into the iframe, which prevents
+          // keydown events from bubbling up to the parent window listeners in ReaderShell/App.
+          const boundDocs = new WeakSet<Document>()
+          view.addEventListener('load', (ev: Event) => {
+            const doc = (ev as CustomEvent<{ doc?: Document }>).detail?.doc
+            if (!doc || boundDocs.has(doc)) return
+            boundDocs.add(doc)
+
+            doc.addEventListener('keydown', (keyEv: KeyboardEvent) => {
+              if (keyEv.key === 'ArrowLeft') {
+                keyEv.preventDefault()
+                void view?.prev()
+              } else if (keyEv.key === 'ArrowRight') {
+                keyEv.preventDefault()
+                void view?.next()
+              } else if (keyEv.key === 'Escape' || keyEv.key === 'F11') {
+                keyEv.preventDefault()
+                window.dispatchEvent(
+                  new KeyboardEvent('keydown', { key: keyEv.key, bubbles: true }),
+                )
+              }
+            })
           })
 
           await view.open(file)

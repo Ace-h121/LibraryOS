@@ -137,7 +137,7 @@ export const TextReader = forwardRef<ReaderHandle, TextReaderProps>(
           </pre>
         ) : (
           <article
-            className="mx-auto max-w-3xl space-y-4 leading-relaxed [&_a]:text-[#66c0f4] [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-current/30 [&_blockquote]:pl-4 [&_code]:rounded [&_code]:bg-black/20 [&_code]:px-1 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:text-xl [&_h3]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-black/25 [&_pre]:p-4"
+            className="mx-auto max-w-3xl space-y-4 leading-relaxed [&_*:not(a):not(code):not(pre):not(mark)]:!bg-transparent [&_*:not(a)]:!text-inherit [&_a]:text-[#66c0f4] [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-current/30 [&_blockquote]:pl-4 [&_code]:rounded [&_code]:bg-black/20 [&_code]:px-1 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:text-xl [&_h3]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-black/25 [&_pre]:p-4"
             style={{
               fontFamily,
               fontSize: `${prefs.fontSize}px`,

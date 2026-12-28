@@ -15,6 +15,7 @@ Ready-to-run scripts live in [`building/`](../building/) (all accept `--skip-fro
 | :--- | :--- | :--- |
 | [install-linux-deps.sh](../building/install-linux-deps.sh) | Linux deps (Ubuntu/Debian, Fedora, Arch) | Auto-detects distro; supports `--runtime`, `--gtk3`, `--dry-run` |
 | [build-linux.sh](../building/build-linux.sh) | Linux (`dist/libraryos`) | Auto-enters `nix-shell` on NixOS; supports `--gtk3` fallback |
+| [build-linux-docker.sh](../building/build-linux-docker.sh) | Linux via Docker/Podman (`dist/libraryos`) | Portable Ubuntu 24.04 (`gtk4`) or 22.04 (`--gtk3`) build; zero host deps |
 | [build-macos.sh](../building/build-macos.sh) | macOS (`dist/LibraryOS.app`) | Supports `--arm64`, `--amd64`, `--universal` |
 | [build-windows.ps1](../building/build-windows.ps1) | Windows (`dist\libraryos.exe`) | Native PowerShell build; supports `-Arch arm64` |
 | [build-windows-cross.sh](../building/build-windows-cross.sh) | Windows (`dist/libraryos.exe`) | Cross-compiles from Linux/macOS with `CGO_ENABLED=0` |
@@ -48,7 +49,18 @@ Wails v3 recognizes the `production` build tag (switches to the minified runtime
 
 ## Linux
 
-### Prerequisites
+### Option A: Docker / Podman (Recommended for Portable Binaries)
+
+Uses the multi-stage [Dockerfile.linux](../building/Dockerfile.linux) (Node 22 + pnpm in stage 1, Ubuntu + Go + GTK/WebKitGTK in stage 2) and exports only `dist/libraryos` with zero host build dependencies:
+
+```bash
+./building/build-linux-docker.sh          # Ubuntu 24.04 (GTK4 + WebKitGTK 6.0)
+./building/build-linux-docker.sh --gtk3   # Ubuntu 22.04 (GTK3 + WebKit2GTK 4.1 — widest compat)
+```
+
+> On NixOS, this avoids linking against `/nix/store`, producing a standard glibc binary that runs on Ubuntu, Debian, Fedora, and Arch (with matching GTK/WebKitGTK runtime libraries).
+
+### Option B: Native Build Prerequisites
 
 Run the auto-detecting helper script on **Ubuntu/Debian**, **Fedora**, or **Arch Linux**:
 

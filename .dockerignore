@@ -1,0 +1,10 @@
+.git
+.gitignore
+dist
+issues
+docs
+building
+README.md
+shell.nix
+frontend/node_modules
+frontend/dist

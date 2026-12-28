@@ -63,9 +63,9 @@ Or install manually:
 | Distro | Build Requirements | Runtime Only (prebuilt binary) |
 | :--- | :--- | :--- |
 | **NixOS** | Provided automatically by `nix-shell` (`shell.nix`) | Run inside `nix-shell` or package via Nix |
-| **Ubuntu 24.04+ / Debian 13+** | `sudo apt install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev xdg-utils` | `sudo apt install libgtk-4-1 libwebkitgtk-6.0-4 libsoup-3.0-0 libglib2.0-0 xdg-utils` |
-| **Fedora 40+** | `sudo dnf install gcc pkgconf-pkg-config gtk4-devel webkitgtk6.0-devel xdg-utils` | `sudo dnf install gtk4 webkitgtk6.0 libsoup3 glib2 xdg-utils` |
-| **Arch Linux** | `sudo pacman -S --needed base-devel pkgconf gtk4 webkitgtk-6.0 xdg-utils` | `sudo pacman -S --needed gtk4 webkitgtk-6.0 libsoup3 glib2 xdg-utils` |
+| **Ubuntu 24.04+ / Debian 13+** | `sudo apt install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev xdg-utils curl ca-certificates gnupg`, then Node.js 22 via [NodeSource](https://github.com/nodesource/distributions) (`setup_22.x` + `apt install -y nodejs`) and `sudo npm install -g pnpm` | `sudo apt install libgtk-4-1 libwebkitgtk-6.0-4 libsoup-3.0-0 libglib2.0-0 xdg-utils` |
+| **Fedora 40+** | `sudo dnf install gcc pkgconf-pkg-config gtk4-devel webkitgtk6.0-devel xdg-utils curl ca-certificates`, then Node.js 22 via [NodeSource](https://github.com/nodesource/distributions) (`setup_22.x` + `dnf install -y nodejs`) and `sudo npm install -g pnpm` | `sudo dnf install gtk4 webkitgtk6.0 libsoup3 glib2 xdg-utils` |
+| **Arch Linux** | `sudo pacman -S --needed base-devel pkgconf gtk4 webkitgtk-6.0 xdg-utils nodejs pnpm` | `sudo pacman -S --needed gtk4 webkitgtk-6.0 libsoup3 glib2 xdg-utils` |
 
 ### Build Command (GTK4 + WebKitGTK 6.0 — default)
 

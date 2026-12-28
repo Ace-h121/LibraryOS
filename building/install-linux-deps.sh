@@ -60,11 +60,58 @@ if [[ "${OS_ID}" == "nixos" ]]; then
 fi
 
 MATCH=" ${OS_ID} ${OS_LIKE} "
+MIN_NODE_MAJOR=22
+MIN_NODE_MINOR=13
+INSTALLED_PNPM_VIA_PKG=0
+NEED_NODESOURCE_DEB=0
+NEED_NODESOURCE_RPM=0
 
 run_cmd() {
   echo "==> $*"
   if [[ "${DRY_RUN}" -eq 0 ]]; then
     "$@"
+  fi
+}
+
+# LibraryOS's frontend deps (pdfjs-dist 5, vite 6) require Node.js >= 22.13.
+has_compatible_node() {
+  command -v node >/dev/null 2>&1 || return 1
+  local ver major minor
+  ver="$(node -v 2>/dev/null || true)"
+  ver="${ver#v}"
+  major="${ver%%.*}"
+  minor="${ver#*.}"
+  minor="${minor%%.*}"
+  [[ "${major}" =~ ^[0-9]+$ && "${minor}" =~ ^[0-9]+$ ]] || return 1
+  if (( major > MIN_NODE_MAJOR )); then
+    return 0
+  fi
+  if (( major == MIN_NODE_MAJOR && minor >= MIN_NODE_MINOR )); then
+    return 0
+  fi
+  return 1
+}
+
+run_nodesource_setup() {
+  local url="$1"
+  local preserve_env="$2"
+  local sudo_args=()
+  if [[ -n "${SUDO}" ]]; then
+    sudo_args=("${SUDO}")
+    if [[ "${preserve_env}" -eq 1 ]]; then
+      sudo_args+=(-E)
+    fi
+  fi
+  if [[ ${#sudo_args[@]} -gt 0 ]]; then
+    echo "==> curl -fsSL ${url} | ${sudo_args[*]} bash -"
+    if [[ "${DRY_RUN}" -eq 0 ]]; then
+      curl -fsSL "${url}" | "${sudo_args[@]}" bash -
+    fi
+  else
+    echo "==> curl -fsSL ${url} | bash -"
+    if [[ "${DRY_RUN}" -eq 0 ]]; then
+      curl -fsSL "${url}" | bash -
+    fi
   fi
 }
 
@@ -83,8 +130,27 @@ if [[ "${MATCH}" == *" debian "* || "${MATCH}" == *" ubuntu "* ]] || command -v 
       PKGS=(build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev xdg-utils)
     fi
   fi
+  # Ensure Node.js 22.13+ (required by pdfjs-dist 5 / vite 6) and npm exist.
+  # Distro apt packages are often Node 18/20, so use NodeSource 22.x when missing or too old.
+  if [[ "${MODE}" == "dev" ]]; then
+    if ! has_compatible_node; then
+      PKGS+=(ca-certificates curl gnupg)
+      NEED_NODESOURCE_DEB=1
+    elif ! command -v pnpm >/dev/null 2>&1 && ! command -v npm >/dev/null 2>&1; then
+      PKGS+=(npm)
+    fi
+  fi
   run_cmd ${SUDO} apt-get update
   run_cmd ${SUDO} apt-get install -y "${PKGS[@]}"
+  if [[ "${NEED_NODESOURCE_DEB}" -eq 1 ]]; then
+    echo "==> Ensuring Node.js 22.x (current: $(node -v 2>/dev/null || echo 'missing'))"
+    # Distro npm conflicts with NodeSource's nodejs package (which bundles npm).
+    if command -v dpkg >/dev/null 2>&1 && dpkg -s npm >/dev/null 2>&1; then
+      run_cmd ${SUDO} apt-get remove -y npm
+    fi
+    run_nodesource_setup "https://deb.nodesource.com/setup_22.x" 1
+    run_cmd ${SUDO} apt-get install -y nodejs
+  fi
 
 elif [[ "${MATCH}" == *" fedora "* || "${MATCH}" == *" rhel "* ]] || command -v dnf >/dev/null 2>&1; then
   echo "Detected Fedora/RHEL family (dnf) — mode=${MODE}, stack=${GTK_VARIANT}"
@@ -101,7 +167,21 @@ elif [[ "${MATCH}" == *" fedora "* || "${MATCH}" == *" rhel "* ]] || command -v 
       PKGS=(gcc pkgconf-pkg-config gtk4-devel webkitgtk6.0-devel xdg-utils)
     fi
   fi
+  # Ensure Node.js 22.13+ (required by pdfjs-dist 5 / vite 6) and npm exist.
+  if [[ "${MODE}" == "dev" ]]; then
+    if ! has_compatible_node; then
+      PKGS+=(ca-certificates curl)
+      NEED_NODESOURCE_RPM=1
+    elif ! command -v pnpm >/dev/null 2>&1 && ! command -v npm >/dev/null 2>&1; then
+      PKGS+=(npm)
+    fi
+  fi
   run_cmd ${SUDO} dnf install -y "${PKGS[@]}"
+  if [[ "${NEED_NODESOURCE_RPM}" -eq 1 ]]; then
+    echo "==> Ensuring Node.js 22.x (current: $(node -v 2>/dev/null || echo 'missing'))"
+    run_nodesource_setup "https://rpm.nodesource.com/setup_22.x" 0
+    run_cmd ${SUDO} dnf install -y nodejs
+  fi
 
 elif [[ "${MATCH}" == *" arch "* ]] || command -v pacman >/dev/null 2>&1; then
   echo "Detected Arch Linux family (pacman) — mode=${MODE}, stack=${GTK_VARIANT}"
@@ -118,17 +198,46 @@ elif [[ "${MATCH}" == *" arch "* ]] || command -v pacman >/dev/null 2>&1; then
       PKGS=(base-devel pkgconf gtk4 webkitgtk-6.0 xdg-utils)
     fi
   fi
+  # Arch ships rolling Node.js (22+) and pnpm directly in the official repositories.
+  if [[ "${MODE}" == "dev" ]]; then
+    if ! has_compatible_node; then
+      PKGS+=(nodejs)
+    fi
+    if ! command -v pnpm >/dev/null 2>&1; then
+      PKGS+=(pnpm)
+      INSTALLED_PNPM_VIA_PKG=1
+    fi
+  fi
   run_cmd ${SUDO} pacman -S --needed --noconfirm "${PKGS[@]}"
 
 else
   echo "Unsupported Linux distro (${OS_ID:-unknown})." >&2
   echo "Install these dependencies manually:" >&2
   if [[ "${GTK_VARIANT}" == "gtk3" ]]; then
-    echo "  GTK3, WebKit2GTK 4.1, libsoup3, GLib2, pkg-config, C compiler, xdg-utils" >&2
+    echo "  GTK3, WebKit2GTK 4.1, libsoup3, GLib2, pkg-config, C compiler, xdg-utils, Node.js 22.13+, pnpm" >&2
   else
-    echo "  GTK4, WebKitGTK 6.0, libsoup3, GLib2, pkg-config, C compiler, xdg-utils" >&2
+    echo "  GTK4, WebKitGTK 6.0, libsoup3, GLib2, pkg-config, C compiler, xdg-utils, Node.js 22.13+, pnpm" >&2
   fi
   exit 1
+fi
+
+# On distros that don't package pnpm natively (Debian/Ubuntu, Fedora), install it
+# globally via npm. Skip sudo when npm's global prefix is user-writable (e.g. nvm/fnm).
+if [[ "${MODE}" == "dev" && "${INSTALLED_PNPM_VIA_PKG}" -eq 0 ]] && ! command -v pnpm >/dev/null 2>&1; then
+  if command -v npm >/dev/null 2>&1; then
+    NPM_PREFIX="$(npm config get prefix 2>/dev/null || true)"
+    if [[ -n "${NPM_PREFIX}" && -w "${NPM_PREFIX}" ]]; then
+      run_cmd npm install -g pnpm
+    else
+      run_cmd ${SUDO} npm install -g pnpm
+    fi
+  elif [[ "${DRY_RUN}" -eq 1 ]]; then
+    run_cmd ${SUDO} npm install -g pnpm
+  else
+    echo "Error: npm is not available, so pnpm could not be installed automatically." >&2
+    echo "Install pnpm manually: https://pnpm.io/installation" >&2
+    exit 1
+  fi
 fi
 
 if [[ "${DRY_RUN}" -eq 0 ]]; then

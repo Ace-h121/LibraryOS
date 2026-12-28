@@ -115,9 +115,27 @@ func TestExtractMarkdownAndHTML(t *testing.T) {
 	}
 
 	htmlPath := filepath.Join(dir, "guide.html")
-	_ = os.WriteFile(htmlPath, []byte("<html><head><title>Offline Guide</title></head><body>Hi</body></html>"), 0o644)
+	_ = os.WriteFile(htmlPath, []byte("<html><head><title>Offline Guide &mdash; Ed.&#8217;s</title></head><body>Hi</body></html>"), 0o644)
 	html := Extract(htmlPath)
-	if html.Title != "Offline Guide" || html.Format != "html" {
+	if html.Title != "Offline Guide — Ed.’s" || html.Format != "html" {
 		t.Fatalf("unexpected html extraction: %+v", html)
+	}
+}
+
+func TestSaveManagedImageReplacesOldExtension(t *testing.T) {
+	dir := t.TempDir()
+	first, err := SaveManagedImage(dir, "item-1", []byte("png"), ".png", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := SaveManagedImage(dir, "item-1", []byte("jpg"), ".jpg", first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(first); !os.IsNotExist(err) {
+		t.Fatalf("expected old cover %s to be deleted", first)
+	}
+	if _, err := os.Stat(second); err != nil {
+		t.Fatalf("expected new cover %s to exist: %v", second, err)
 	}
 }

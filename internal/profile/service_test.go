@@ -1,6 +1,8 @@
 package profile
 
 import (
+	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -44,6 +46,11 @@ func TestReviewValidationAndBackupRoundTrip(t *testing.T) {
 	// Over-length review must fail.
 	if err := profSvc.SaveReview(ReviewInput{ItemID: itemID, ReviewText: strings.Repeat("a", MaxReviewLength+1)}); err == nil {
 		t.Fatal("expected error for review exceeding MaxReviewLength")
+	}
+
+	// Nonexistent item must return sql.ErrNoRows.
+	if err := profSvc.SaveReview(ReviewInput{ItemID: "does-not-exist", ReviewText: "ok"}); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("expected sql.ErrNoRows for missing item, got %v", err)
 	}
 
 	// Valid rating + review + finished status succeeds.

@@ -1,3 +1,4 @@
+// Package db manages the embedded SQLite connection, migrations, and domain models.
 package db
 
 import (

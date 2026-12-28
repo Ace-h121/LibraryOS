@@ -84,9 +84,14 @@ func ReconcileMissing(conn *sql.DB) (int, error) {
 		}
 		list = append(list, e)
 	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return 0, err
+	}
 	_ = rows.Close()
 
 	missingCount := 0
+	now := time.Now().UTC()
 	for _, e := range list {
 		_, statErr := os.Stat(e.path)
 		nowMissing := 0
@@ -95,7 +100,9 @@ func ReconcileMissing(conn *sql.DB) (int, error) {
 			missingCount++
 		}
 		if nowMissing != e.missing {
-			_, _ = conn.Exec(`UPDATE items SET missing = ?, updated_at = ? WHERE id = ?`, nowMissing, time.Now().UTC(), e.id)
+			if _, err := conn.Exec(`UPDATE items SET missing = ?, updated_at = ? WHERE id = ?`, nowMissing, now, e.id); err != nil {
+				return missingCount, err
+			}
 		}
 	}
 	return missingCount, nil

@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"encoding/xml"
 	"fmt"
+	"html"
 	"io"
 	"net/url"
 	"path"
@@ -198,11 +199,6 @@ var htmlTagRe = regexp.MustCompile(`<[^>]+>`)
 
 func stripSimpleHTML(s string) string {
 	s = htmlTagRe.ReplaceAllString(s, " ")
-	s = strings.ReplaceAll(s, "&amp;", "&")
-	s = strings.ReplaceAll(s, "&lt;", "<")
-	s = strings.ReplaceAll(s, "&gt;", ">")
-	s = strings.ReplaceAll(s, "&quot;", `"`)
-	s = strings.ReplaceAll(s, "&#39;", "'")
-	s = strings.ReplaceAll(s, "&nbsp;", " ")
+	s = html.UnescapeString(s)
 	return strings.TrimSpace(spaceRe.ReplaceAllString(s, " "))
 }

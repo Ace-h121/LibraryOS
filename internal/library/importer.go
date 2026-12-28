@@ -1,3 +1,4 @@
+// Package library implements hybrid book importing, folder scanning, search, and collections.
 package library
 
 import (

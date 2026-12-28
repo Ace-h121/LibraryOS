@@ -1,3 +1,5 @@
+// Package server provides HTTP middleware for streaming locally indexed books,
+// cover art, profile avatars, and custom brand icons to the Wails webview.
 package server
 
 import (
@@ -9,8 +11,9 @@ import (
 	"strings"
 )
 
-// MediaHandler serves /local/book/{id}, /local/cover/{id}, and /local/avatar.
-// It resolves IDs strictly through SQLite and never accepts raw filesystem paths.
+// MediaHandler serves /local/book/{id}, /local/cover/{id}, /local/avatar, and
+// /local/brand-icon. It resolves IDs strictly through SQLite and never accepts
+// raw filesystem paths.
 type MediaHandler struct {
 	db     *sql.DB
 	covers string
@@ -29,19 +32,26 @@ func NewMediaHandler(conn *sql.DB, coversDir, avatarDir string) *MediaHandler {
 // Middleware intercepts /local/* routes and delegates everything else to next.
 func (m *MediaHandler) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/local/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/local/book/"):
-			id := strings.TrimPrefix(r.URL.Path, "/local/book/")
-			m.serveBook(w, r, id)
+			m.serveBook(w, r, strings.TrimPrefix(r.URL.Path, "/local/book/"))
 		case strings.HasPrefix(r.URL.Path, "/local/cover/"):
-			id := strings.TrimPrefix(r.URL.Path, "/local/cover/")
-			m.serveCover(w, r, id)
+			m.serveCover(w, r, strings.TrimPrefix(r.URL.Path, "/local/cover/"))
 		case r.URL.Path == "/local/avatar":
-			m.serveAvatar(w, r)
+			m.serveQueryAsset(w, r, `SELECT avatar_path FROM profile WHERE id = 1`, m.avatar, "no-cache")
 		case r.URL.Path == "/local/brand-icon":
-			m.serveBrandIcon(w, r)
+			m.serveQueryAsset(w, r, `SELECT value FROM settings WHERE key = 'ui_brand_icon_path'`, m.avatar, "no-cache")
 		default:
-			next.ServeHTTP(w, r)
+			http.NotFound(w, r)
 		}
 	})
 }
@@ -100,48 +110,30 @@ func (m *MediaHandler) serveCover(w http.ResponseWriter, r *http.Request, id str
 		return
 	}
 
-	if !isWithinDir(coverPath, m.covers) {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return
-	}
-
-	w.Header().Set("Cache-Control", "public, max-age=86400")
-	http.ServeFile(w, r, coverPath)
+	serveConfinedFile(w, r, coverPath, m.covers, "public, max-age=86400")
 }
 
-func (m *MediaHandler) serveAvatar(w http.ResponseWriter, r *http.Request) {
-	var avatarPath string
-	err := m.db.QueryRow(`SELECT avatar_path FROM profile WHERE id = 1`).Scan(&avatarPath)
-	if err != nil || avatarPath == "" {
+func (m *MediaHandler) serveQueryAsset(w http.ResponseWriter, r *http.Request, query, allowedDir, cacheControl string) {
+	var filePath string
+	err := m.db.QueryRow(query).Scan(&filePath)
+	if errors.Is(err, sql.ErrNoRows) || filePath == "" {
 		http.NotFound(w, r)
 		return
 	}
-
-	if !isWithinDir(avatarPath, m.avatar) {
-		http.Error(w, "forbidden", http.StatusForbidden)
+	if err != nil {
+		http.Error(w, "database error", http.StatusInternalServerError)
 		return
 	}
-
-	w.Header().Set("Cache-Control", "no-cache")
-	http.ServeFile(w, r, avatarPath)
+	serveConfinedFile(w, r, filePath, allowedDir, cacheControl)
 }
 
-func (m *MediaHandler) serveBrandIcon(w http.ResponseWriter, r *http.Request) {
-	var iconPath string
-	err := m.db.QueryRow(`SELECT value FROM settings WHERE key = 'ui_brand_icon_path'`).Scan(&iconPath)
-	if err != nil || iconPath == "" {
-		http.NotFound(w, r)
-		return
-	}
-
-	// Confine serving strictly to the managed avatar/branding directory.
-	if !isWithinDir(iconPath, m.avatar) {
+func serveConfinedFile(w http.ResponseWriter, r *http.Request, filePath, allowedDir, cacheControl string) {
+	if !isWithinDir(filePath, allowedDir) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-
-	w.Header().Set("Cache-Control", "no-cache")
-	http.ServeFile(w, r, iconPath)
+	w.Header().Set("Cache-Control", cacheControl)
+	http.ServeFile(w, r, filePath)
 }
 
 func isSafeID(id string) bool {
@@ -169,5 +161,6 @@ func isWithinDir(target, dir string) bool {
 	if err != nil {
 		return false
 	}
-	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	// Reject both parent traversal ("..") and the directory root itself (".").
+	return rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }

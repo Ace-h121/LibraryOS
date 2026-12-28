@@ -39,25 +39,19 @@ func main() {
 	defer conn.Close()
 
 	// 3. Create the local media streaming handler (/local/book/{id}, /local/cover/{id},
-	//    and /local/avatar). Only IDs stored in SQLite are resolved to disk paths.
+	//    /local/avatar, and /local/brand-icon). Only IDs stored in SQLite are resolved to disk paths.
 	mediaHandler := server.NewMediaHandler(conn, appPaths.Covers, appPaths.Avatar)
 
-	// We declare `app` and `mainWindow` ahead of time so the dialog hook closures
-	// below can reference the active window once it is created.
+	// Declared ahead of time so the dialog hook closures below can reference `app`
+	// once application.New returns.
 	var app *application.App
-	var mainWindow *application.WebviewWindow
 
 	// 4. Construct bound backend services with native OS dialog hooks.
-	//    Passing hooks keeps the service packages free of GUI dependencies so
-	//    they can be unit-tested cleanly without launching a window.
+	//    Passing hooks keeps service packages free of GUI dependencies so
+	//    unit tests run headlessly without a window.
 	settingsSvc := settings.NewService(conn, appPaths.Avatar, settings.DialogHooks{
 		PickImage: func() (string, error) {
-			return app.Dialog.OpenFile().
-				SetTitle("Choose Top-Left Brand Icon").
-				CanChooseFiles(true).
-				CanChooseDirectories(false).
-				AddFilter("Images", "*.jpg;*.jpeg;*.png;*.webp;*.gif;*.svg").
-				PromptForSingleSelection()
+			return pickSingleFile(app, "Choose Top-Left Brand Icon", "Images", "*.jpg;*.jpeg;*.png;*.webp;*.gif;*.svg")
 		},
 	})
 
@@ -79,23 +73,13 @@ func main() {
 				PromptForSingleSelection()
 		},
 		PickImage: func() (string, error) {
-			return app.Dialog.OpenFile().
-				SetTitle("Choose Cover Image").
-				CanChooseFiles(true).
-				CanChooseDirectories(false).
-				AddFilter("Images", "*.jpg;*.jpeg;*.png;*.webp;*.gif").
-				PromptForSingleSelection()
+			return pickSingleFile(app, "Choose Cover Image", "Images", "*.jpg;*.jpeg;*.png;*.webp;*.gif")
 		},
 	})
 
 	profileSvc := profile.NewService(conn, appPaths, profile.DialogHooks{
 		PickImage: func() (string, error) {
-			return app.Dialog.OpenFile().
-				SetTitle("Choose Profile Avatar").
-				CanChooseFiles(true).
-				CanChooseDirectories(false).
-				AddFilter("Images", "*.jpg;*.jpeg;*.png;*.webp;*.gif").
-				PromptForSingleSelection()
+			return pickSingleFile(app, "Choose Profile Avatar", "Images", "*.jpg;*.jpeg;*.png;*.webp;*.gif")
 		},
 		PickSaveBackup: func() (string, error) {
 			return app.Dialog.SaveFile().
@@ -104,12 +88,7 @@ func main() {
 				PromptForSingleSelection()
 		},
 		PickOpenBackup: func() (string, error) {
-			return app.Dialog.OpenFile().
-				SetTitle("Import LibraryOS Backup").
-				CanChooseFiles(true).
-				CanChooseDirectories(false).
-				AddFilter("JSON Backup", "*.json").
-				PromptForSingleSelection()
+			return pickSingleFile(app, "Import LibraryOS Backup", "JSON Backup", "*.json")
 		},
 	})
 
@@ -134,7 +113,7 @@ func main() {
 
 	// 6. Create the main desktop window styled to match the SteamOS dark background
 	//    so there is no bright white flash before React mounts.
-	mainWindow = app.Window.NewWithOptions(application.WebviewWindowOptions{
+	mainWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "LibraryOS",
 		Width:            1280,
 		Height:           800,
@@ -153,12 +132,15 @@ func main() {
 			return
 		}
 		mode, _ := settingsSvc.Get("default_import_mode")
-		copyToManaged := mode == db.StorageManaged
+		res, importErr := librarySvc.ImportFiles(dropped, mode == db.StorageManaged)
 
-		res, importErr := librarySvc.ImportFiles(dropped, copyToManaged)
+		errText := ""
+		if importErr != nil {
+			errText = importErr.Error()
+		}
 		app.Event.Emit("library:files-imported", map[string]any{
 			"result": res,
-			"error":  errorString(importErr),
+			"error":  errText,
 		})
 	})
 
@@ -167,9 +149,11 @@ func main() {
 	}
 }
 
-func errorString(err error) string {
-	if err == nil {
-		return ""
-	}
-	return err.Error()
+func pickSingleFile(app *application.App, title, filterName, pattern string) (string, error) {
+	return app.Dialog.OpenFile().
+		SetTitle(title).
+		CanChooseFiles(true).
+		CanChooseDirectories(false).
+		AddFilter(filterName, pattern).
+		PromptForSingleSelection()
 }

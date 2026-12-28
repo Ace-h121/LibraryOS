@@ -58,4 +58,17 @@ func TestMediaHandlerRangeAndSecurity(t *testing.T) {
 	if badRec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for traversal attempt, got %d", badRec.Code)
 	}
+
+	// 3. Non-GET/HEAD requests to /local/* must be rejected with 405.
+	postReq := httptest.NewRequest(http.MethodPost, "/local/book/"+imp.ItemIDs[0], nil)
+	postRec := httptest.NewRecorder()
+	handler.ServeHTTP(postRec, postReq)
+	if postRec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("expected 405 for POST, got %d", postRec.Code)
+	}
+
+	// 4. Directory root path must not be served by isWithinDir.
+	if isWithinDir(appPaths.Covers, appPaths.Covers) {
+		t.Fatal("expected isWithinDir to reject the directory root itself")
+	}
 }

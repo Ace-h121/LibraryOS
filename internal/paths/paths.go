@@ -1,3 +1,4 @@
+// Package paths resolves OS-standard local data directories for LibraryOS.
 package paths
 
 import (

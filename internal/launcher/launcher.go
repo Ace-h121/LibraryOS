@@ -1,3 +1,4 @@
+// Package launcher opens files externally using custom overrides or the OS default handler.
 package launcher
 
 import (

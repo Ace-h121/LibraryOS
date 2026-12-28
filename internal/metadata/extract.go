@@ -1,3 +1,5 @@
+// Package metadata extracts book metadata, cover images, and content hashes
+// from local digital book files without requiring CGo.
 package metadata
 
 import (
@@ -138,7 +140,7 @@ func Extract(path string) Extracted {
 	}
 	if len(parsed.CoverBytes) > 0 {
 		base.CoverBytes = parsed.CoverBytes
-		base.CoverExt = normalizeCoverExt(parsed.CoverExt)
+		base.CoverExt = NormalizeImageExt(parsed.CoverExt)
 	}
 
 	return base
@@ -179,16 +181,25 @@ func SortTitle(title string) string {
 
 // SaveCover writes cover bytes into coversDir under {id}{ext} and returns the full path.
 func SaveCover(coversDir, id string, data []byte, ext string) (string, error) {
+	return SaveManagedImage(coversDir, id, data, ext, "")
+}
+
+// SaveManagedImage writes image bytes into dir under {name}{ext}, optionally
+// removing oldPath if its path differs (so replacing .png with .jpg leaves no stale file).
+func SaveManagedImage(dir, name string, data []byte, ext, oldPath string) (string, error) {
 	if len(data) == 0 {
 		return "", nil
 	}
-	ext = normalizeCoverExt(ext)
-	if err := os.MkdirAll(coversDir, 0o755); err != nil {
-		return "", err
+	ext = NormalizeImageExt(ext)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", fmt.Errorf("create image dir %s: %w", dir, err)
 	}
-	target := filepath.Join(coversDir, id+ext)
+	target := filepath.Join(dir, name+ext)
+	if oldPath != "" && oldPath != target {
+		_ = os.Remove(oldPath)
+	}
 	if err := os.WriteFile(target, data, 0o644); err != nil {
-		return "", err
+		return "", fmt.Errorf("write image %s: %w", target, err)
 	}
 	return target, nil
 }
@@ -230,7 +241,8 @@ func PartialSHA256(path string) (string, int64, error) {
 	return hex.EncodeToString(h.Sum(nil)), size, nil
 }
 
-func normalizeCoverExt(ext string) string {
+// NormalizeImageExt normalizes common raster/SVG image extensions and defaults unknown values to .jpg.
+func NormalizeImageExt(ext string) string {
 	ext = strings.ToLower(strings.TrimSpace(ext))
 	if ext != "" && !strings.HasPrefix(ext, ".") {
 		ext = "." + ext

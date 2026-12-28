@@ -1,3 +1,4 @@
+// Package profile manages the local user profile, ratings, reviews, stats, and portable JSON backups.
 package profile
 
 import (
@@ -15,6 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	"libraryos/internal/db"
+	"libraryos/internal/metadata"
 	"libraryos/internal/paths"
 )
 
@@ -96,21 +98,15 @@ func (s *Service) PickAndSetAvatar() (db.Profile, error) {
 	if err != nil {
 		return db.Profile{}, err
 	}
-	ext := strings.ToLower(filepath.Ext(src))
-	switch ext {
-	case ".jpg", ".jpeg", ".png", ".webp", ".gif":
-	default:
-		ext = ".png"
-	}
-	if err := os.MkdirAll(s.paths.Avatar, 0o755); err != nil {
-		return db.Profile{}, err
-	}
-	target := filepath.Join(s.paths.Avatar, "profile"+ext)
-	if err := os.WriteFile(target, raw, 0o644); err != nil {
-		return db.Profile{}, err
-	}
-	_, err = s.db.Exec(`UPDATE profile SET avatar_path = ?, updated_at = ? WHERE id = 1`, target, time.Now().UTC())
+
+	var oldAvatar string
+	_ = s.db.QueryRow(`SELECT avatar_path FROM profile WHERE id = 1`).Scan(&oldAvatar)
+
+	target, err := metadata.SaveManagedImage(s.paths.Avatar, "profile", raw, filepath.Ext(src), oldAvatar)
 	if err != nil {
+		return db.Profile{}, err
+	}
+	if _, err := s.db.Exec(`UPDATE profile SET avatar_path = ?, updated_at = ? WHERE id = 1`, target, time.Now().UTC()); err != nil {
 		return db.Profile{}, err
 	}
 	return s.GetProfile()
@@ -123,8 +119,7 @@ func (s *Service) ClearAvatar() (db.Profile, error) {
 	if old != "" {
 		_ = os.Remove(old)
 	}
-	_, err := s.db.Exec(`UPDATE profile SET avatar_path = '', updated_at = ? WHERE id = 1`, time.Now().UTC())
-	if err != nil {
+	if _, err := s.db.Exec(`UPDATE profile SET avatar_path = '', updated_at = ? WHERE id = 1`, time.Now().UTC()); err != nil {
 		return db.Profile{}, err
 	}
 	return s.GetProfile()
@@ -165,28 +160,35 @@ func (s *Service) SaveReview(in ReviewInput) error {
 		reviewUpdated = now
 	}
 
-	if status == "" {
-		_, err := s.db.Exec(`
+	var (
+		res sql.Result
+		err error
+	)
+	switch status {
+	case "":
+		res, err = s.db.Exec(`
 			UPDATE items SET rating = ?, review_text = ?, review_updated = ?, updated_at = ?
 			WHERE id = ?
 		`, ratingArg, review, reviewUpdated, now, in.ItemID)
-		return err
-	}
-
-	// Keep progress_pct consistent when explicitly marking finished.
-	if status == db.StatusFinished {
-		_, err := s.db.Exec(`
+	case db.StatusFinished:
+		// Keep progress_pct consistent when explicitly marking finished.
+		res, err = s.db.Exec(`
 			UPDATE items SET rating = ?, review_text = ?, review_updated = ?, status = ?, progress_pct = 100, updated_at = ?
 			WHERE id = ?
 		`, ratingArg, review, reviewUpdated, status, now, in.ItemID)
-		return err
+	default:
+		res, err = s.db.Exec(`
+			UPDATE items SET rating = ?, review_text = ?, review_updated = ?, status = ?, updated_at = ?
+			WHERE id = ?
+		`, ratingArg, review, reviewUpdated, status, now, in.ItemID)
 	}
-
-	_, err := s.db.Exec(`
-		UPDATE items SET rating = ?, review_text = ?, review_updated = ?, status = ?, updated_at = ?
-		WHERE id = ?
-	`, ratingArg, review, reviewUpdated, status, now, in.ItemID)
-	return err
+	if err != nil {
+		return fmt.Errorf("save review: %w", err)
+	}
+	if affected, affErr := res.RowsAffected(); affErr == nil && affected == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }
 
 // GetStats computes reading and review statistics for the profile page.
@@ -260,64 +262,112 @@ func (s *Service) ExportBackupWithDialog() (string, error) {
 func (s *Service) ExportBackupJSON(targetPath string) error {
 	prof, err := s.GetProfile()
 	if err != nil {
+		return fmt.Errorf("export profile: %w", err)
+	}
+	settingsMap, err := s.exportSettings()
+	if err != nil {
+		return fmt.Errorf("export settings: %w", err)
+	}
+	collections, colNames, err := s.exportCollections()
+	if err != nil {
+		return fmt.Errorf("export collections: %w", err)
+	}
+	itemCols, err := s.exportItemCollections(colNames)
+	if err != nil {
+		return fmt.Errorf("export collection items: %w", err)
+	}
+	records, err := s.exportItems(itemCols)
+	if err != nil {
+		return fmt.Errorf("export items: %w", err)
+	}
+
+	payload := db.BackupPayload{
+		Version:     1,
+		ExportedAt:  time.Now().UTC(),
+		Profile:     prof,
+		Settings:    settingsMap,
+		Collections: collections,
+		Items:       records,
+	}
+
+	raw, err := json.MarshalIndent(payload, "", "  ")
+	if err != nil {
 		return err
 	}
+	return os.WriteFile(targetPath, raw, 0o644)
+}
 
-	settings := map[string]string{}
-	sRows, err := s.db.Query(`SELECT key, value FROM settings`)
-	if err == nil {
-		for sRows.Next() {
-			var k, v string
-			if err := sRows.Scan(&k, &v); err == nil {
-				settings[k] = v
-			}
-		}
-		_ = sRows.Close()
+func (s *Service) exportSettings() (map[string]string, error) {
+	rows, err := s.db.Query(`SELECT key, value FROM settings`)
+	if err != nil {
+		return nil, err
 	}
+	defer rows.Close()
+
+	out := map[string]string{}
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+		out[k] = v
+	}
+	return out, rows.Err()
+}
+
+func (s *Service) exportCollections() ([]db.Collection, map[string]string, error) {
+	rows, err := s.db.Query(`SELECT id, name, description, sort_order, created_at FROM collections`)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
 
 	collections := []db.Collection{}
-	cRows, err := s.db.Query(`SELECT id, name, description, sort_order, created_at FROM collections`)
-	if err == nil {
-		for cRows.Next() {
-			var c db.Collection
-			if err := cRows.Scan(&c.ID, &c.Name, &c.Description, &c.SortOrder, &c.CreatedAt); err == nil {
-				collections = append(collections, c)
-			}
-		}
-		_ = cRows.Close()
-	}
-
 	colNames := map[string]string{}
-	for _, c := range collections {
+	for rows.Next() {
+		var c db.Collection
+		if err := rows.Scan(&c.ID, &c.Name, &c.Description, &c.SortOrder, &c.CreatedAt); err != nil {
+			return nil, nil, err
+		}
+		collections = append(collections, c)
 		colNames[c.ID] = c.Name
 	}
+	return collections, colNames, rows.Err()
+}
+
+func (s *Service) exportItemCollections(colNames map[string]string) (map[string][]string, error) {
+	rows, err := s.db.Query(`SELECT item_id, collection_id FROM collection_items`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
 
 	itemCols := map[string][]string{}
-	icRows, err := s.db.Query(`SELECT item_id, collection_id FROM collection_items`)
-	if err == nil {
-		for icRows.Next() {
-			var iid, cid string
-			if err := icRows.Scan(&iid, &cid); err == nil {
-				if name, ok := colNames[cid]; ok {
-					itemCols[iid] = append(itemCols[iid], name)
-				}
-			}
+	for rows.Next() {
+		var iid, cid string
+		if err := rows.Scan(&iid, &cid); err != nil {
+			return nil, err
 		}
-		_ = icRows.Close()
+		if name, ok := colNames[cid]; ok {
+			itemCols[iid] = append(itemCols[iid], name)
+		}
 	}
+	return itemCols, rows.Err()
+}
 
-	records := []db.BackupItemRecord{}
-	iRows, err := s.db.Query(`
+func (s *Service) exportItems(itemCols map[string][]string) ([]db.BackupItemRecord, error) {
+	rows, err := s.db.Query(`
 		SELECT id, file_hash, file_path, title, author, description, tags_json,
 		       status, progress_pct, progress_loc, rating, review_text, review_updated, last_opened_at
 		FROM items
 	`)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer iRows.Close()
+	defer rows.Close()
 
-	for iRows.Next() {
+	records := []db.BackupItemRecord{}
+	for rows.Next() {
 		var (
 			id, tagsJSON string
 			rec          db.BackupItemRecord
@@ -325,11 +375,11 @@ func (s *Service) ExportBackupJSON(targetPath string) error {
 			reviewUpd    sql.NullTime
 			lastOpened   sql.NullTime
 		)
-		if err := iRows.Scan(
+		if err := rows.Scan(
 			&id, &rec.FileHash, &rec.FilePath, &rec.Title, &rec.Author, &rec.Description, &tagsJSON,
 			&rec.Status, &rec.ProgressPct, &rec.ProgressLoc, &rating, &rec.ReviewText, &reviewUpd, &lastOpened,
 		); err != nil {
-			return err
+			return nil, err
 		}
 		if rating.Valid {
 			v := rating.Float64
@@ -353,21 +403,7 @@ func (s *Service) ExportBackupJSON(targetPath string) error {
 		}
 		records = append(records, rec)
 	}
-
-	payload := db.BackupPayload{
-		Version:     1,
-		ExportedAt:  time.Now().UTC(),
-		Profile:     prof,
-		Settings:    settings,
-		Collections: collections,
-		Items:       records,
-	}
-
-	raw, err := json.MarshalIndent(payload, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(targetPath, raw, 0o644)
+	return records, rows.Err()
 }
 
 // ImportBackupWithDialog prompts for a JSON backup file and restores annotations.
@@ -404,12 +440,16 @@ func (s *Service) ImportBackupJSON(sourcePath string) (int, error) {
 	defer func() { _ = tx.Rollback() }()
 
 	if strings.TrimSpace(payload.Profile.DisplayName) != "" {
-		_, _ = tx.Exec(`UPDATE profile SET display_name = ?, bio = ?, updated_at = ? WHERE id = 1`,
-			strings.TrimSpace(payload.Profile.DisplayName), strings.TrimSpace(payload.Profile.Bio), time.Now().UTC())
+		if _, err := tx.Exec(`UPDATE profile SET display_name = ?, bio = ?, updated_at = ? WHERE id = 1`,
+			strings.TrimSpace(payload.Profile.DisplayName), strings.TrimSpace(payload.Profile.Bio), time.Now().UTC()); err != nil {
+			return 0, err
+		}
 	}
 
 	for k, v := range payload.Settings {
-		_, _ = tx.Exec(`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, k, v)
+		if _, err := tx.Exec(`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, k, v); err != nil {
+			return 0, err
+		}
 	}
 
 	colIDByName := map[string]string{}
@@ -422,11 +462,12 @@ func (s *Service) ImportBackupJSON(sourcePath string) (int, error) {
 		err := tx.QueryRow(`SELECT id FROM collections WHERE name = ?`, name).Scan(&cid)
 		if errors.Is(err, sql.ErrNoRows) {
 			cid = uuid.NewString()
-			_, err = tx.Exec(`INSERT INTO collections (id, name, description, sort_order) VALUES (?, ?, ?, ?)`,
-				cid, name, c.Description, c.SortOrder)
-			if err != nil {
+			if _, err = tx.Exec(`INSERT INTO collections (id, name, description, sort_order) VALUES (?, ?, ?, ?)`,
+				cid, name, c.Description, c.SortOrder); err != nil {
 				return 0, err
 			}
+		} else if err != nil {
+			return 0, err
 		}
 		colIDByName[name] = cid
 	}
@@ -439,8 +480,11 @@ func (s *Service) ImportBackupJSON(sourcePath string) (int, error) {
 			WHERE (file_hash != '' AND file_hash = ?) OR file_path = ?
 			LIMIT 1
 		`, rec.FileHash, rec.FilePath).Scan(&itemID)
-		if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
 			continue
+		}
+		if err != nil {
+			return 0, err
 		}
 
 		status := rec.Status
@@ -480,7 +524,9 @@ func (s *Service) ImportBackupJSON(sourcePath string) (int, error) {
 
 		for _, cname := range rec.Collections {
 			if cid, ok := colIDByName[cname]; ok {
-				_, _ = tx.Exec(`INSERT OR IGNORE INTO collection_items (collection_id, item_id) VALUES (?, ?)`, cid, itemID)
+				if _, err := tx.Exec(`INSERT OR IGNORE INTO collection_items (collection_id, item_id) VALUES (?, ?)`, cid, itemID); err != nil {
+					return 0, err
+				}
 			}
 		}
 		matched++

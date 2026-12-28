@@ -1,3 +1,4 @@
+// Package settings persists key-value application preferences and local branding assets.
 package settings
 
 import (
@@ -8,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"libraryos/internal/metadata"
 )
 
 // DialogHooks allows main.go to inject native OS pickers while keeping
@@ -57,7 +60,7 @@ func (s *Service) GetAll() (map[string]string, error) {
 func (s *Service) Get(key string) (string, error) {
 	var val string
 	err := s.db.QueryRow(`SELECT value FROM settings WHERE key = ?`, key).Scan(&val)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
 	return val, err
@@ -117,24 +120,9 @@ func (s *Service) SetBrandIconFromPath(src string) (map[string]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read brand icon: %w", err)
 	}
-	ext := strings.ToLower(filepath.Ext(src))
-	switch ext {
-	case ".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg":
-	default:
-		ext = ".png"
-	}
-
-	if err := os.MkdirAll(s.assetsDir, 0o755); err != nil {
-		return nil, err
-	}
-
-	// Remove any previous brand icon with a different extension so stale files don't pile up.
-	if oldPath, _ := s.Get("ui_brand_icon_path"); oldPath != "" && oldPath != filepath.Join(s.assetsDir, "brand-icon"+ext) {
-		_ = os.Remove(oldPath)
-	}
-
-	target := filepath.Join(s.assetsDir, "brand-icon"+ext)
-	if err := os.WriteFile(target, raw, 0o644); err != nil {
+	oldPath, _ := s.Get("ui_brand_icon_path")
+	target, err := metadata.SaveManagedImage(s.assetsDir, "brand-icon", raw, filepath.Ext(src), oldPath)
+	if err != nil {
 		return nil, fmt.Errorf("save brand icon: %w", err)
 	}
 

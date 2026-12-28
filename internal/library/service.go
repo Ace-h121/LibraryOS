@@ -42,6 +42,13 @@ func NewService(conn *sql.DB, p paths.AppPaths, dialogs DialogHooks) *Service {
 	}
 }
 
+const itemSelectColumns = `
+	i.id, i.title, i.sort_title, i.author, i.description, i.language, i.publisher,
+	i.published_date, i.format, i.mime_type, i.file_path, i.storage_mode, i.file_size,
+	i.file_hash, i.cover_path, i.page_count, i.tags_json, i.metadata_json, i.missing,
+	i.status, i.progress_pct, i.progress_loc, i.rating, i.review_text, i.review_updated,
+	i.last_opened_at, i.added_at, i.updated_at`
+
 // ListItems queries items with optional search, filters, and sorting.
 func (s *Service) ListItems(q db.ItemQuery) ([]db.Item, error) {
 	var clauses []string
@@ -105,21 +112,18 @@ func (s *Service) ListItems(q db.ItemQuery) ([]db.Item, error) {
 	}
 
 	query := fmt.Sprintf(`
-		SELECT
-			i.id, i.title, i.sort_title, i.author, i.description, i.language, i.publisher,
-			i.published_date, i.format, i.mime_type, i.file_path, i.storage_mode, i.file_size,
-			i.file_hash, i.cover_path, i.page_count, i.tags_json, i.metadata_json, i.missing,
-			i.status, i.progress_pct, i.progress_loc, i.rating, i.review_text, i.review_updated,
-			i.last_opened_at, i.added_at, i.updated_at
+		SELECT %s
 		FROM items i
 		%s
 		ORDER BY %s %s
-	`, where, orderCol, dir)
+	`, itemSelectColumns, where, orderCol, dir)
 
 	if q.Limit > 0 {
-		query += fmt.Sprintf(" LIMIT %d", q.Limit)
+		query += " LIMIT ?"
+		args = append(args, q.Limit)
 		if q.Offset > 0 {
-			query += fmt.Sprintf(" OFFSET %d", q.Offset)
+			query += " OFFSET ?"
+			args = append(args, q.Offset)
 		}
 	}
 
@@ -160,15 +164,7 @@ func (s *Service) ListItems(q db.ItemQuery) ([]db.Item, error) {
 
 // GetItem returns a single item by ID.
 func (s *Service) GetItem(id string) (db.Item, error) {
-	row := s.db.QueryRow(`
-		SELECT
-			id, title, sort_title, author, description, language, publisher,
-			published_date, format, mime_type, file_path, storage_mode, file_size,
-			file_hash, cover_path, page_count, tags_json, metadata_json, missing,
-			status, progress_pct, progress_loc, rating, review_text, review_updated,
-			last_opened_at, added_at, updated_at
-		FROM items WHERE id = ?
-	`, id)
+	row := s.db.QueryRow(fmt.Sprintf(`SELECT %s FROM items i WHERE i.id = ?`, itemSelectColumns), id)
 	it, err := scanItem(row)
 	if err != nil {
 		return db.Item{}, err
@@ -360,15 +356,7 @@ func (s *Service) SaveCoverBase64(itemID, base64Data, ext string) (db.Item, erro
 	if err != nil {
 		return db.Item{}, fmt.Errorf("decode cover: %w", err)
 	}
-	coverPath, err := metadata.SaveCover(s.paths.Covers, itemID, raw, ext)
-	if err != nil {
-		return db.Item{}, err
-	}
-	_, err = s.db.Exec(`UPDATE items SET cover_path = ?, updated_at = ? WHERE id = ?`, coverPath, time.Now().UTC(), itemID)
-	if err != nil {
-		return db.Item{}, err
-	}
-	return s.GetItem(itemID)
+	return s.saveItemCover(itemID, raw, ext)
 }
 
 // PickAndSetCover opens an image picker and assigns the selected image as the item's cover.
@@ -387,12 +375,19 @@ func (s *Service) PickAndSetCover(itemID string) (db.Item, error) {
 	if err != nil {
 		return db.Item{}, err
 	}
-	coverPath, err := metadata.SaveCover(s.paths.Covers, itemID, raw, filepath.Ext(imgPath))
+	return s.saveItemCover(itemID, raw, filepath.Ext(imgPath))
+}
+
+func (s *Service) saveItemCover(itemID string, raw []byte, ext string) (db.Item, error) {
+	var oldCover string
+	if err := s.db.QueryRow(`SELECT cover_path FROM items WHERE id = ?`, itemID).Scan(&oldCover); err != nil {
+		return db.Item{}, err
+	}
+	coverPath, err := metadata.SaveManagedImage(s.paths.Covers, itemID, raw, ext, oldCover)
 	if err != nil {
 		return db.Item{}, err
 	}
-	_, err = s.db.Exec(`UPDATE items SET cover_path = ?, updated_at = ? WHERE id = ?`, coverPath, time.Now().UTC(), itemID)
-	if err != nil {
+	if _, err := s.db.Exec(`UPDATE items SET cover_path = ?, updated_at = ? WHERE id = ?`, coverPath, time.Now().UTC(), itemID); err != nil {
 		return db.Item{}, err
 	}
 	return s.GetItem(itemID)
@@ -576,12 +571,12 @@ type rowScanner interface {
 
 func scanItem(r rowScanner) (db.Item, error) {
 	var (
-		it          db.Item
-		tagsJSON    string
-		missingInt  int
-		rating      sql.NullFloat64
-		reviewUpd   sql.NullTime
-		lastOpened  sql.NullTime
+		it         db.Item
+		tagsJSON   string
+		missingInt int
+		rating     sql.NullFloat64
+		reviewUpd  sql.NullTime
+		lastOpened sql.NullTime
 	)
 	err := r.Scan(
 		&it.ID, &it.Title, &it.SortTitle, &it.Author, &it.Description, &it.Language, &it.Publisher,

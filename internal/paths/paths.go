@@ -57,6 +57,13 @@ func userDataRoot() (string, error) {
 			return "", err
 		}
 		return filepath.Join(home, ".local", "share"), nil
+	case "android":
+		// Wails v3 sets HOME to Android's private app files directory (getStoragePath).
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		return home, nil
 	case "darwin", "windows":
 		return os.UserConfigDir()
 	default:

@@ -287,6 +287,22 @@ export const FoliateReader = forwardRef<ReaderHandle, FoliateReaderProps>(
                 )
               }
             })
+
+            // Touch tap-to-turn zones for phones/tablets (left 25% = prev, right 25% = next).
+            doc.addEventListener('pointerup', (ptrEv: PointerEvent) => {
+              if (ptrEv.pointerType !== 'touch') return
+              const target = ptrEv.target as HTMLElement | null
+              if (target?.closest('a, button, input, select, textarea, summary')) return
+              const sel = doc.getSelection()
+              if (sel && sel.toString().length > 0) return
+              const width = doc.defaultView?.innerWidth || window.innerWidth
+              if (!width) return
+              if (ptrEv.clientX < width * 0.25) {
+                void view?.prev()
+              } else if (ptrEv.clientX > width * 0.75) {
+                void view?.next()
+              }
+            })
           })
 
           // Stream `.cbr` (RAR or misnamed ZIP) pages lazily from Go so large comics never need JS/WASM decoding.

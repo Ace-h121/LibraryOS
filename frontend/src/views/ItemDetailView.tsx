@@ -90,18 +90,18 @@ export function ItemDetailView({
           <div className="absolute inset-0 bg-gradient-to-t from-[var(--steam-bg)] via-[var(--steam-bg)]/70 to-[var(--steam-bg)]/30" />
         </div>
 
-        <div className="relative z-10 px-8 pt-6 pb-8">
+        <div className="relative z-10 px-4 pt-5 pb-6 sm:px-8 sm:pt-6 sm:pb-8">
           <button
             onClick={onBack}
-            className="mb-6 inline-flex items-center gap-1.5 rounded-lg bg-black/35 px-3 py-1.5 text-xs font-medium text-[#cbd6e2] backdrop-blur-sm transition hover:bg-black/55 hover:text-white"
+            className="mb-5 inline-flex items-center gap-1.5 rounded-lg bg-black/35 px-3 py-1.5 text-xs font-medium text-[#cbd6e2] backdrop-blur-sm transition hover:bg-black/55 hover:text-white sm:mb-6"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back
           </button>
 
-          <div className="flex flex-col gap-7 sm:flex-row sm:items-end">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:gap-7">
             {/* Cover */}
-            <div className="h-[250px] w-[168px] shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[var(--steam-bg-elevated)] shadow-2xl">
+            <div className="h-[200px] w-[134px] shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[var(--steam-bg-elevated)] shadow-2xl sm:h-[250px] sm:w-[168px]">
               {item.coverUrl ? (
                 <img
                   src={`${item.coverUrl}?v=${encodeURIComponent(item.updatedAt)}`}

@@ -169,13 +169,25 @@ export const PdfReader = forwardRef<ReaderHandle, PdfReaderProps>(
         className="flex h-full flex-col"
         style={{ backgroundColor: bgColor }}
       >
-        <div className="steam-scroll flex flex-1 items-start justify-center overflow-auto p-6">
+        <div
+          className="steam-scroll flex flex-1 items-start justify-center overflow-auto p-2 sm:p-6"
+          onPointerUp={(ev) => {
+            if (ev.pointerType !== 'touch') return
+            const rect = ev.currentTarget.getBoundingClientRect()
+            const x = ev.clientX - rect.left
+            if (x < rect.width * 0.25) {
+              setPageNum((p) => Math.max(1, p - 1))
+            } else if (x > rect.width * 0.75) {
+              setPageNum((p) => Math.min(numPages || p, p + 1))
+            }
+          }}
+        >
           {loading ? (
             <div className="py-20 text-sm text-[#93a4b8]">Loading PDF...</div>
           ) : (
             <canvas
               ref={canvasRef}
-              className="rounded shadow-2xl transition-[filter]"
+              className="max-w-full rounded shadow-2xl transition-[filter]"
               style={
                 prefs.theme === 'dark'
                   ? { filter: 'invert(0.88) hue-rotate(180deg)' }
@@ -188,7 +200,7 @@ export const PdfReader = forwardRef<ReaderHandle, PdfReaderProps>(
         </div>
 
         {/* Compact bottom PDF pagination & zoom bar */}
-        <div className="flex shrink-0 items-center justify-center gap-4 border-t border-white/10 bg-[#10161e]/95 px-4 py-2 text-xs text-[#cbd6e2]">
+        <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 border-t border-white/10 bg-[#10161e]/95 px-2 py-2 text-xs text-[#cbd6e2] sm:gap-4 sm:px-4">
           <button
             disabled={pageNum <= 1}
             onClick={() => setPageNum((p) => Math.max(1, p - 1))}

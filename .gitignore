@@ -5,6 +5,9 @@ dist/
 bin/
 issues/
 build/bin/
+building/android/app/src/main/jniLibs/
+building/android/app/build/
+building/android/.gradle/
 libraryos
 libraryos.exe
 

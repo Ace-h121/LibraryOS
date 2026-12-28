@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ImportModal } from './components/ImportModal'
 import { QuickMenu } from './components/QuickMenu'
 import { TopBar } from './components/TopBar'
-import { libraryApi, onWailsEvent, profileApi, settingsApi, windowApi } from './lib/api'
+import { isAndroidPlatform, libraryApi, onWailsEvent, profileApi, settingsApi, windowApi } from './lib/api'
 import {
   appearanceToSettings,
   applyAppearanceToDOM,
@@ -121,8 +121,9 @@ export default function App() {
     )
   }, [refreshAll, showToast])
 
-  // Subtle visual overlay when dragging files over the window.
+  // Subtle visual overlay when dragging files over the window (desktop only).
   useEffect(() => {
+    if (isAndroidPlatform()) return
     const onEnter = (e: DragEvent) => {
       if (!e.dataTransfer?.types.includes('Files')) return
       dragDepthRef.current += 1
@@ -176,6 +177,36 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
+  }, [readingItemId, importOpen, quickMenuOpen, view, prevView])
+
+  // Android hardware Back button integration (called from MainActivity.onBackPressed).
+  useEffect(() => {
+    window.__libraryosHandleBack = () => {
+      if (readingItemId) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+        return true
+      }
+      if (importOpen) {
+        setImportOpen(false)
+        return true
+      }
+      if (quickMenuOpen) {
+        setQuickMenuOpen(false)
+        return true
+      }
+      if (view === 'detail') {
+        setView(prevView)
+        return true
+      }
+      if (view !== 'home') {
+        setView('home')
+        return true
+      }
+      return false
+    }
+    return () => {
+      delete window.__libraryosHandleBack
+    }
   }, [readingItemId, importOpen, quickMenuOpen, view, prevView])
 
   const selectedItem = items.find((it) => it.id === selectedItemId) ?? null
@@ -346,6 +377,7 @@ export default function App() {
             collections={collections}
             appearance={appearance}
             search={search}
+            onSearchChange={setSearch}
             onClearSearch={() => setSearch('')}
             selectedCollectionId={selectedCollectionId}
             onSelectCollection={setSelectedCollectionId}

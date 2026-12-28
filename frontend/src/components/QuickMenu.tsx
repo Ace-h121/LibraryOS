@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { windowApi } from '../lib/api'
+import { isAndroidPlatform, windowApi } from '../lib/api'
 import type { AppView, ReadingStats } from '../types/models'
 
 interface QuickMenuProps {
@@ -35,6 +35,7 @@ export function QuickMenu({
   onRescan,
 }: QuickMenuProps) {
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const android = isAndroidPlatform()
 
   // Sync fullscreen status when the Quick Menu opens and on fullscreen events.
   useEffect(() => {
@@ -63,7 +64,7 @@ export function QuickMenu({
       onClick={onClose}
     >
       <aside
-        className="flex h-full w-80 flex-col border-l border-white/10 bg-[var(--steam-bg-elevated)]/98 shadow-2xl"
+        className="flex h-full w-80 max-w-[90vw] flex-col border-l border-white/10 bg-[var(--steam-bg-elevated)]/98 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-white/8 px-5 py-4">
@@ -101,20 +102,22 @@ export function QuickMenu({
             </p>
             <QuickAction
               icon={FolderPlus}
-              label="Add Books / Watch Folder"
+              label={android ? 'Import Books' : 'Add Books / Watch Folder'}
               onClick={() => {
                 onClose()
                 onOpenImport()
               }}
             />
-            <QuickAction
-              icon={RefreshCw}
-              label="Rescan Watched Folders"
-              onClick={() => {
-                onClose()
-                onRescan()
-              }}
-            />
+            {!android && (
+              <QuickAction
+                icon={RefreshCw}
+                label="Rescan Watched Folders"
+                onClick={() => {
+                  onClose()
+                  onRescan()
+                }}
+              />
+            )}
             <QuickAction
               icon={User}
               label="Open Profile & Backups"
@@ -133,44 +136,48 @@ export function QuickMenu({
             />
           </div>
 
-          {/* Keyboard hints */}
-          <div className="space-y-2 rounded-xl border border-white/8 bg-[var(--steam-bg)] p-4">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#93a4b8]">
-              <Keyboard className="h-3.5 w-3.5 text-[var(--steam-accent)]" />
-              Shortcuts
+          {/* Keyboard hints (desktop only) */}
+          {!android && (
+            <div className="space-y-2 rounded-xl border border-white/8 bg-[var(--steam-bg)] p-4">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#93a4b8]">
+                <Keyboard className="h-3.5 w-3.5 text-[var(--steam-accent)]" />
+                Shortcuts
+              </div>
+              <ShortcutRow keys="/" desc="Focus library search" />
+              <ShortcutRow keys="Tab" desc="Toggle quick menu" />
+              <ShortcutRow keys="F11" desc="Toggle fullscreen" />
+              <ShortcutRow keys="Esc" desc="Close reader or modal" />
+              <ShortcutRow keys="← / →" desc="Turn pages in reader" />
             </div>
-            <ShortcutRow keys="/" desc="Focus library search" />
-            <ShortcutRow keys="Tab" desc="Toggle quick menu" />
-            <ShortcutRow keys="F11" desc="Toggle fullscreen" />
-            <ShortcutRow keys="Esc" desc="Close reader or modal" />
-            <ShortcutRow keys="← / →" desc="Turn pages in reader" />
+          )}
+        </div>
+
+        {/* SteamOS-style bottom window controls (desktop only) */}
+        {!android && (
+          <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-white/8 bg-[var(--steam-bg)]/60 p-4">
+            <button
+              type="button"
+              onClick={() => void handleToggleFullscreen()}
+              className="flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-[var(--steam-bg-elevated)] px-3 py-2.5 text-xs font-medium text-[#e6edf5] transition hover:border-[var(--steam-accent)] hover:text-white"
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-4 w-4 text-[var(--steam-accent)]" />
+              ) : (
+                <Maximize2 className="h-4 w-4 text-[var(--steam-accent)]" />
+              )}
+              <span>{isFullscreen ? 'Exit Full' : 'Fullscreen'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void windowApi.quitApp()}
+              className="flex items-center justify-center gap-2 rounded-lg border border-rose-500/25 bg-rose-950/35 px-3 py-2.5 text-xs font-medium text-rose-200 transition hover:border-rose-400/60 hover:bg-rose-900/55 hover:text-white"
+            >
+              <Power className="h-4 w-4" />
+              <span>Close App</span>
+            </button>
           </div>
-        </div>
-
-        {/* SteamOS-style bottom window controls */}
-        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-white/8 bg-[var(--steam-bg)]/60 p-4">
-          <button
-            type="button"
-            onClick={() => void handleToggleFullscreen()}
-            className="flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-[var(--steam-bg-elevated)] px-3 py-2.5 text-xs font-medium text-[#e6edf5] transition hover:border-[var(--steam-accent)] hover:text-white"
-          >
-            {isFullscreen ? (
-              <Minimize2 className="h-4 w-4 text-[var(--steam-accent)]" />
-            ) : (
-              <Maximize2 className="h-4 w-4 text-[var(--steam-accent)]" />
-            )}
-            <span>{isFullscreen ? 'Exit Full' : 'Fullscreen'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void windowApi.quitApp()}
-            className="flex items-center justify-center gap-2 rounded-lg border border-rose-500/25 bg-rose-950/35 px-3 py-2.5 text-xs font-medium text-rose-200 transition hover:border-rose-400/60 hover:bg-rose-900/55 hover:text-white"
-          >
-            <Power className="h-4 w-4" />
-            <span>Close App</span>
-          </button>
-        </div>
+        )}
       </aside>
     </div>
   )

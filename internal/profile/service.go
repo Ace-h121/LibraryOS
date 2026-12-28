@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -239,6 +240,21 @@ func (s *Service) GetStats() (db.ReadingStats, error) {
 
 // ExportBackupWithDialog prompts for a save path and writes a portable JSON backup.
 func (s *Service) ExportBackupWithDialog() (string, error) {
+	if runtime.GOOS == "android" {
+		// Save dialogs are unsupported on Android, so write directly into app storage.
+		backupsDir := filepath.Join(s.paths.Root, "backups")
+		if err := os.MkdirAll(backupsDir, 0o755); err != nil {
+			return "", fmt.Errorf("create backups dir: %w", err)
+		}
+		target := filepath.Join(
+			backupsDir,
+			fmt.Sprintf("libraryos-backup-%s.json", time.Now().Format("20060102-150405")),
+		)
+		if err := s.ExportBackupJSON(target); err != nil {
+			return "", err
+		}
+		return target, nil
+	}
 	if s.dialogs.PickSaveBackup == nil {
 		return "", errors.New("save dialog unavailable")
 	}

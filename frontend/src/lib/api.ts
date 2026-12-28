@@ -38,25 +38,39 @@ interface WailsRuntime {
   Application?: {
     Quit: () => Promise<void>
   }
+  // Present on Android's Java @JavascriptInterface host object (`WailsJSBridge`).
+  invokeAsync?: (callbackID: string, payload: string) => void
 }
 
 declare global {
   interface Window {
     wails?: WailsRuntime
+    __libraryosWails?: WailsRuntime
+    __libraryosHandleBack?: () => boolean
   }
+}
+
+/** Returns true when running inside Wails v3's Android WebView host. */
+export function isAndroidPlatform(): boolean {
+  return typeof window !== 'undefined' && typeof window.wails?.invokeAsync === 'function'
 }
 
 const LIB_SVC = 'libraryos/internal/library.Service'
 const PROFILE_SVC = 'libraryos/internal/profile.Service'
 const SETTINGS_SVC = 'libraryos/internal/settings.Service'
 
+function getRuntime(): WailsRuntime | undefined {
+  return window.__libraryosWails ?? window.wails
+}
+
 function call<T>(service: string, method: string, ...args: unknown[]): Promise<T> {
-  if (!window.wails?.Call?.ByName) {
+  const rt = getRuntime()
+  if (!rt?.Call?.ByName) {
     return Promise.reject(
       new Error(`Wails runtime unavailable while calling ${service}.${method}`),
     )
   }
-  return window.wails.Call.ByName<T>(`${service}.${method}`, ...args)
+  return rt.Call.ByName<T>(`${service}.${method}`, ...args)
 }
 
 /**
@@ -67,10 +81,11 @@ export function onWailsEvent<T = unknown>(
   eventName: string,
   handler: (data: T) => void,
 ): () => void {
-  if (!window.wails?.Events?.On) {
+  const rt = getRuntime()
+  if (!rt?.Events?.On) {
     return () => {}
   }
-  return window.wails.Events.On(eventName, (ev) => {
+  return rt.Events.On(eventName, (ev) => {
     handler(ev.data as T)
   })
 }
@@ -167,8 +182,9 @@ export const windowApi = {
     if (document.fullscreenEnabled) {
       return Boolean(document.fullscreenElement)
     }
-    if (window.wails?.Window?.IsFullscreen) {
-      return window.wails.Window.IsFullscreen()
+    const rt = getRuntime()
+    if (rt?.Window?.IsFullscreen) {
+      return rt.Window.IsFullscreen()
     }
     return false
   },
@@ -184,11 +200,12 @@ export const windowApi = {
       await document.documentElement.requestFullscreen()
       return true
     }
-    if (window.wails?.Window?.ToggleFullscreen) {
-      const before = window.wails.Window.IsFullscreen
-        ? await window.wails.Window.IsFullscreen()
+    const rt = getRuntime()
+    if (rt?.Window?.ToggleFullscreen) {
+      const before = rt.Window.IsFullscreen
+        ? await rt.Window.IsFullscreen()
         : false
-      await window.wails.Window.ToggleFullscreen()
+      await rt.Window.ToggleFullscreen()
       return !before
     }
     return false
@@ -206,8 +223,9 @@ export const windowApi = {
     }
   },
   quitApp: async (): Promise<void> => {
-    if (window.wails?.Application?.Quit) {
-      await window.wails.Application.Quit()
+    const rt = getRuntime()
+    if (rt?.Application?.Quit) {
+      await rt.Application.Quit()
     } else {
       window.close()
     }

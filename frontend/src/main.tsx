@@ -16,13 +16,19 @@ import App from './App.tsx'
  * from attempting to resolve this backend-served module at build time.
  */
 async function bootstrap() {
-  if (!window.wails?.Call?.ByName) {
+  if (!window.wails?.Call?.ByName && !window.__libraryosWails?.Call?.ByName) {
     try {
       const runtimeUrl: string = '/wails/runtime.js'
       const mod = await import(/* @vite-ignore */ runtimeUrl)
-      // Guarantee `window.wails` carries Call/Events even if module init order differs.
-      if (!window.wails?.Call?.ByName && mod?.Call) {
-        window.wails = { ...window.wails, ...mod }
+      if (mod?.Call) {
+        // Store the module separately so we never overwrite Android's Java
+        // @JavascriptInterface host object on `window.wails` (which carries
+        // `invoke` / `invokeAsync` as non-enumerable native methods).
+        window.__libraryosWails = mod
+        const hasNativeAndroidBridge = typeof window.wails?.invokeAsync === 'function'
+        if (!hasNativeAndroidBridge && !window.wails?.Call?.ByName) {
+          window.wails = { ...window.wails, ...mod }
+        }
       }
     } catch (err) {
       // Allow standalone browser previews to render gracefully while surfacing diagnostics.

@@ -48,7 +48,7 @@ flowchart LR
 
 | Package | Responsibility |
 | :--- | :--- |
-| `internal/paths` | Computes and creates OS-standard data directories (`library.db`, `covers/`, `books/`, `avatars/`). Accepts an override root for isolated unit tests. |
+| `internal/paths` | Computes and creates OS-standard data directories (`library.db`, `covers/`, `books/`, `avatars/`) across Linux, macOS, Windows, and Android (via Wails's `HOME` app-files mapping). Accepts an override root for isolated unit tests. |
 | `internal/db` | Opens SQLite in WAL mode (`SetMaxOpenConns(1)` to avoid lock contention), enables foreign keys, runs idempotent schema migrations, and defines shared JSON models. |
 | `internal/metadata` | Pure-Go format detection, `PartialSHA256` hashing (file size + first/last 1 MiB for fast dedupe on huge files), cover/image saving (`SaveManagedImage`), and extractors for `epub`, `cbz`, `cbt`, `cbr` (`rardecode/v2` + ZIP fallback + comic page streaming), `txt`, `md`, and `html`. |
 | `internal/library` | Hybrid importer (`reference` in-place vs `managed` copy into `books/`), recursive folder scanner, missing-file reconciliation, search/filter/sort queries, collections CRUD, and progress saving. |

@@ -27,6 +27,8 @@ func OpenExternal(filePath, customApp string) error {
 		return exec.Command("open", filePath).Start()
 	case "windows":
 		return exec.Command("rundll32", "url.dll,FileProtocolHandler", filePath).Start()
+	case "android":
+		return fmt.Errorf("opening files externally on Android requires an ACTION_VIEW Intent (not yet wired up)")
 	default:
 		return fmt.Errorf("unsupported OS: %s", runtime.GOOS)
 	}

@@ -119,9 +119,15 @@ export function ReaderShell({
   const isText = TEXT_FORMATS.has(fmt)
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#0e141b]">
+    <div
+      className="fixed inset-0 z-50 flex flex-col bg-[#0e141b]"
+      style={{
+        paddingTop: 'env(safe-area-inset-top, 0px)',
+        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+      }}
+    >
       {/* Top reader toolbar */}
-      <header className="relative z-20 flex h-12 shrink-0 items-center justify-between border-b border-white/10 bg-[#10161e]/95 px-4 backdrop-blur-md">
+      <header className="relative z-20 flex h-12 shrink-0 items-center justify-between border-b border-white/10 bg-[#10161e]/95 px-2.5 backdrop-blur-md sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
           <button
             onClick={handleClose}

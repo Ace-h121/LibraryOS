@@ -54,6 +54,15 @@ wails3 build
 
 Windows builds automatically embed the app icon, version info, and `asInvoker` manifest from `rsrc_windows_*.syso` (source config in `winres/`). See [Building Full Binaries](docs/building.md) for regeneration and code-signing notes.
 
+### Android (Preview Port)
+
+```bash
+nix-shell building/shell-android.nix --run ./building/build-android.sh   # NixOS
+./building/build-android.sh                                              # with ANDROID_HOME + ANDROID_NDK_HOME set
+```
+
+See [Android Port Guide](docs/android.md) for the full list of Android changes, install commands, and troubleshooting (or [Building Full Binaries](docs/building.md#android-preview-port) for all platforms).
+
 ### macOS & Windows (Native)
 
 Install Go, Node.js 22+, `pnpm`, and the `wails3` CLI (on Windows, WebView2 runtime is used automatically; on macOS, Xcode Command Line Tools provide WebKit). Run:

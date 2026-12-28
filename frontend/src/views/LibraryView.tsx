@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpDown, BookOpen, Plus, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpDown, BookOpen, Plus, Search, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { AddBooksToShelfModal } from '../components/AddBooksToShelfModal'
 import { BookCard } from '../components/BookCard'
@@ -12,6 +12,7 @@ interface LibraryViewProps {
   collections: Collection[]
   appearance: AppearancePrefs
   search: string
+  onSearchChange: (value: string) => void
   onClearSearch: () => void
   selectedCollectionId: string
   onSelectCollection: (id: string) => void
@@ -40,6 +41,7 @@ export function LibraryView({
   collections,
   appearance,
   search,
+  onSearchChange,
   onClearSearch,
   selectedCollectionId,
   onSelectCollection,
@@ -128,7 +130,29 @@ export function LibraryView({
     search.trim() !== ''
 
   return (
-    <div className="space-y-6 px-8 py-6 pb-14">
+    <div className="space-y-5 px-4 py-5 pb-14 sm:space-y-6 sm:px-8 sm:py-6">
+      {/* Mobile search bar (TopBar's search input is hidden below md) */}
+      <div className="relative flex items-center md:hidden">
+        <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#627386]" />
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => onSearchChange(e.target.value)}
+          placeholder="Search books, authors, tags..."
+          className="w-full rounded-full border border-white/10 bg-[var(--steam-bg-elevated)] py-2 pr-9 pl-9 text-sm text-[#e6edf5] placeholder-[#627386] transition focus:border-[var(--steam-accent)]"
+        />
+        {search && (
+          <button
+            type="button"
+            onClick={onClearSearch}
+            className="absolute right-2.5 rounded-full p-1 text-[#93a4b8] hover:text-white"
+            aria-label="Clear search"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+
       {/* Header + Sort Controls */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">

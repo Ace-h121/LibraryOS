@@ -51,12 +51,12 @@ export function TopBar({
   const brandTitle = appearance.brandName || 'LibraryOS'
 
   return (
-    <header className="relative z-30 flex h-16 shrink-0 items-center justify-between border-b border-white/8 bg-[var(--steam-bg-elevated)]/92 px-6 backdrop-blur-md">
+    <header className="relative z-30 flex h-16 shrink-0 items-center justify-between border-b border-white/8 bg-[var(--steam-bg-elevated)]/92 px-3 backdrop-blur-md sm:px-6">
       {/* Customizable brand icon/title + primary navigation tabs */}
-      <div className="flex items-center gap-6">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-6">
         <button
           onClick={() => onNavigate('home')}
-          className="flex items-center gap-2.5 rounded-lg px-1 py-1 text-left transition hover:opacity-90"
+          className="flex shrink-0 items-center gap-2.5 rounded-lg px-1 py-1 text-left transition hover:opacity-90"
           title={`${brandTitle} Home`}
         >
           <BrandIcon
@@ -65,17 +65,17 @@ export function TopBar({
             size="sm"
           />
           {brandTitle === 'LibraryOS' ? (
-            <span className="text-base font-semibold tracking-wide text-white">
+            <span className="hidden text-base font-semibold tracking-wide text-white sm:inline">
               Library<span className="text-[var(--steam-accent)]">OS</span>
             </span>
           ) : (
-            <span className="max-w-[160px] truncate text-base font-semibold tracking-wide text-white">
+            <span className="hidden max-w-[160px] truncate text-base font-semibold tracking-wide text-white sm:inline">
               {brandTitle}
             </span>
           )}
         </button>
 
-        <nav className="flex items-center gap-1" aria-label="Main navigation">
+        <nav className="flex items-center gap-0.5 sm:gap-1" aria-label="Main navigation">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             // Keep Library highlighted while viewing a specific book's detail page.
             const isActive =
@@ -84,7 +84,9 @@ export function TopBar({
               <button
                 key={id}
                 onClick={() => onNavigate(id)}
-                className={`relative flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition ${
+                title={label}
+                aria-label={label}
+                className={`relative flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition sm:px-3.5 ${
                   isActive
                     ? 'bg-[var(--steam-surface)] text-white shadow-inner'
                     : 'text-[#93a4b8] hover:bg-white/6 hover:text-white'
@@ -95,9 +97,9 @@ export function TopBar({
                     isActive ? 'text-[var(--steam-accent)]' : ''
                   }`}
                 />
-                <span>{label}</span>
+                <span className="hidden md:inline">{label}</span>
                 {isActive && (
-                  <span className="absolute right-2.5 bottom-0 left-2.5 h-0.5 rounded-full bg-[var(--steam-accent)]" />
+                  <span className="absolute right-2 bottom-0 left-2 h-0.5 rounded-full bg-[var(--steam-accent)] sm:right-2.5 sm:left-2.5" />
                 )}
               </button>
             )

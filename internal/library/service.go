@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -192,7 +193,12 @@ func (s *Service) PickAndImportFiles(copyToManaged bool) (db.ImportResult, error
 }
 
 // ImportFiles imports explicit file paths using reference or managed storage.
+// On Android, files picked via the Storage Access Framework live in a temporary
+// cache directory that the OS can evict, so managed copy is always enforced.
 func (s *Service) ImportFiles(filePaths []string, copyToManaged bool) (db.ImportResult, error) {
+	if runtime.GOOS == "android" {
+		copyToManaged = true
+	}
 	res := db.ImportResult{
 		Errors:  []string{},
 		ItemIDs: []string{},
@@ -215,6 +221,9 @@ func (s *Service) ImportFiles(filePaths []string, copyToManaged bool) (db.Import
 
 // PickAndAddWatchedFolder prompts for a folder, registers it as watched, and scans it.
 func (s *Service) PickAndAddWatchedFolder() (db.ImportResult, error) {
+	if runtime.GOOS == "android" {
+		return db.ImportResult{}, errors.New("watched folders are not supported on Android; use Select Book Files instead")
+	}
 	if s.dialogs.PickFolder == nil {
 		return db.ImportResult{}, errors.New("folder picker unavailable")
 	}

@@ -20,6 +20,7 @@ Ready-to-run scripts live in [`building/`](../building/) (all accept `--skip-fro
 | [build-windows.ps1](../building/build-windows.ps1) | Windows (`dist\libraryos.exe`) | Native PowerShell build; supports `-Arch arm64` |
 | [build-windows-cross.sh](../building/build-windows-cross.sh) | Windows (`dist/libraryos.exe`) | Cross-compiles from Linux/macOS with `CGO_ENABLED=0` |
 | [build-windows-docker.sh](../building/build-windows-docker.sh) | Windows via Docker/Podman (`dist/libraryos.exe`) | Cross-compiles in container (`--amd64` / `--arm64`); skips Ubuntu/GTK stage |
+| [build-android.sh](../building/build-android.sh) | Android APK (`dist/libraryos-debug.apk` / `libraryos.apk`) | Wails v3 Android target (`--arm64`, `--amd64`, `--fat`, `--release`); uses [shell-android.nix](../building/shell-android.nix) on NixOS |
 
 ---
 
@@ -247,6 +248,44 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
 
 > [!TIP]
 > Always test a cross-compiled `libraryos.exe` on a real Windows machine before releasing it — native dialogs, drag-and-drop, and `rundll32` external launching should be verified on Windows itself.
+
+---
+
+## Android (Preview Port)
+
+Wails `v3.2.0` supports Android as a native target by compiling Go to `libwails.so` (`-buildmode=c-shared`) and hosting the React frontend inside Android WebView via the project scaffold in [`building/android/`](../building/android/).
+
+### What's wired up
+- [main_android.go](../main_android.go) (`//go:build android`) registers `main` via `application.RegisterAndroidMain(main)`.
+- [internal/paths/paths.go](../internal/paths/paths.go) resolves `android` data storage to `os.UserHomeDir()` (which Wails sets to Android's private app files directory).
+- [internal/library/service.go](../internal/library/service.go) forces **managed copy** on Android imports so files copied from SAF into Android's cache directory are persisted inside app storage, and returns a clear message for watched folders.
+- [internal/profile/service.go](../internal/profile/service.go) writes JSON backups directly into `<app_files>/LibraryOS/backups/` on Android (no save dialog).
+- [internal/launcher/launcher.go](../internal/launcher/launcher.go) returns an explicit message on Android until `ACTION_VIEW` Intent launching is added.
+- [building/android/](../building/android/) carries the Gradle project (`applicationId = "dev.libraryos.app"`, dark theme colors, LibraryOS launcher icons, magic-byte image sniffing + `/local/comic/{id}/pages` JSON MIME override in `WailsPathHandler.java`, `application/javascript` MIME handling for `/wails/runtime.js` in `MainActivity.java`, and hardware Back button forwarding via `window.__libraryosHandleBack`).
+- [frontend/src/main.tsx](../frontend/src/main.tsx) stores the imported `/wails/runtime.js` module in `window.__libraryosWails` so Android's `@JavascriptInterface` `window.wails` bridge (`invoke`/`invokeAsync`) is never overwritten.
+- Mobile UX: safe-area insets (`viewport-fit=cover` + `#root` / `ReaderShell` padding), compact icon tabs in `TopBar.tsx`, mobile search bar in `LibraryView.tsx`, touch tap-to-turn zones in `FoliateReader.tsx` and `PdfReader.tsx`, and Android-aware `ImportModal.tsx` / `QuickMenu.tsx` (hides desktop-only folder watching, drag-and-drop hints, keyboard shortcuts, and Close App).
+
+### Build Commands
+
+On **NixOS** (provisions JDK 21, Gradle 9, Android SDK 36, and NDK `26.3.11579264`):
+
+```bash
+nix-shell building/shell-android.nix --run ./building/build-android.sh
+```
+
+On other systems with `ANDROID_HOME` and `ANDROID_NDK_HOME` set:
+
+```bash
+./building/build-android.sh                # arm64-v8a debug APK (physical phones)
+./building/build-android.sh --amd64        # x86_64 debug APK (emulators)
+./building/build-android.sh --fat          # universal arm64 + x86_64 APK
+./building/build-android.sh --release      # release APK (uses ANDROID_KEYSTORE_FILE if set)
+```
+
+> [!NOTE]
+> Current preview limitations on Android:
+> - `Open Externally` and folder watching are not supported yet (use **Import Files**; files are copied into private app storage automatically).
+> - Android's `WailsPathHandler` currently returns full `200 OK` bodies without HTTP Range slicing, so very large PDFs use more memory than on desktop.
 
 ---
 

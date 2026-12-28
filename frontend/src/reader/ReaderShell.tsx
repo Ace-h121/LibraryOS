@@ -25,7 +25,7 @@ interface ReaderShellProps {
   onClose: () => void
 }
 
-const FOLIATE_FORMATS = new Set(['epub', 'mobi', 'azw', 'azw3', 'kf8', 'fb2', 'cbz'])
+const FOLIATE_FORMATS = new Set(['epub', 'mobi', 'azw', 'azw3', 'kf8', 'fb2', 'cbz', 'cbt', 'cbr'])
 const TEXT_FORMATS = new Set(['txt', 'md', 'html'])
 
 /**

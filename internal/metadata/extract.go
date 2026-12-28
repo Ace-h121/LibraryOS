@@ -39,6 +39,7 @@ var formatMime = map[string]string{
 	"fb2":   "application/x-fictionbook+xml",
 	"cbz":   "application/vnd.comicbook+zip",
 	"cbr":   "application/vnd.comicbook-rar",
+	"cbt":   "application/vnd.comicbook+tar",
 	"txt":   "text/plain; charset=utf-8",
 	"md":    "text/markdown; charset=utf-8",
 	"html":  "text/html; charset=utf-8",
@@ -65,6 +66,7 @@ var SupportedExtensions = map[string]string{
 	".htm":  "html",
 	".djvu": "djvu",
 	".rtf":  "rtf",
+	".cbt":  "cbt",
 }
 
 // BuiltinReadableFormats are rendered inside LibraryOS's built-in reader.
@@ -77,6 +79,8 @@ var BuiltinReadableFormats = map[string]bool{
 	"kf8":  true,
 	"fb2":  true,
 	"cbz":  true,
+	"cbt":  true,
+	"cbr":  true,
 	"txt":  true,
 	"md":   true,
 	"html": true,
@@ -116,6 +120,10 @@ func Extract(path string) Extracted {
 		parsed, err = extractEPUB(path)
 	case "cbz":
 		parsed, err = extractCBZ(path)
+	case "cbt":
+		parsed, err = extractCBT(path)
+	case "cbr":
+		parsed, err = extractCBR(path)
 	case "txt", "md", "html":
 		parsed, err = extractText(path, format)
 	default:

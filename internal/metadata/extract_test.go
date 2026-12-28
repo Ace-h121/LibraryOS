@@ -1,6 +1,7 @@
 package metadata
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"os"
 	"path/filepath"
@@ -101,6 +102,83 @@ func TestExtractCBZ(t *testing.T) {
 	}
 	if string(got.CoverBytes) != "img-01.jpg" {
 		t.Fatalf("expected first sorted image as cover, got %q", string(got.CoverBytes))
+	}
+}
+
+func TestExtractCBT(t *testing.T) {
+	dir := t.TempDir()
+	cbtPath := filepath.Join(dir, "issue_01.cbt")
+
+	f, err := os.Create(cbtPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tw := tar.NewWriter(f)
+	for _, name := range []string{"02.jpg", "01.png", ".hidden.jpg", "03.webp"} {
+		body := []byte("img-" + name)
+		hdr := &tar.Header{
+			Name:     name,
+			Mode:     0o644,
+			Size:     int64(len(body)),
+			Typeflag: tar.TypeReg,
+		}
+		if err := tw.WriteHeader(hdr); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write(body); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	got := Extract(cbtPath)
+	if got.Format != "cbt" || got.PageCount != 3 {
+		t.Fatalf("expected cbt with 3 pages, got %s (%d)", got.Format, got.PageCount)
+	}
+	if string(got.CoverBytes) != "img-01.png" || got.CoverExt != ".png" {
+		t.Fatalf("expected first sorted image as cover, got %q (%s)", string(got.CoverBytes), got.CoverExt)
+	}
+}
+
+func TestZipDisguisedCBR(t *testing.T) {
+	dir := t.TempDir()
+	cbrPath := filepath.Join(dir, "misnamed.cbr")
+
+	f, err := os.Create(cbrPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(f)
+	for _, name := range []string{"02.JPG", "01.PNG"} {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = w.Write([]byte("zip-" + name))
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	got := Extract(cbrPath)
+	if got.Format != "cbr" || got.PageCount != 2 {
+		t.Fatalf("expected cbr with 2 pages, got %s (%d)", got.Format, got.PageCount)
+	}
+	pages, err := ListCBRPages(cbrPath)
+	if err != nil || len(pages) != 2 || pages[0].Name != "01.png" {
+		t.Fatalf("unexpected pages: %+v (err=%v)", pages, err)
+	}
+	data, mime, err := ReadCBRPage(cbrPath, "02.jpg")
+	if err != nil || string(data) != "zip-02.JPG" || mime != "image/jpeg" {
+		t.Fatalf("unexpected page read: %q %q (err=%v)", string(data), mime, err)
 	}
 }
 

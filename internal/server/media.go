@@ -4,11 +4,15 @@ package server
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"libraryos/internal/metadata"
 )
 
 // MediaHandler serves /local/book/{id}, /local/cover/{id}, /local/avatar, and
@@ -44,6 +48,8 @@ func (m *MediaHandler) Middleware(next http.Handler) http.Handler {
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/local/book/"):
 			m.serveBook(w, r, strings.TrimPrefix(r.URL.Path, "/local/book/"))
+		case strings.HasPrefix(r.URL.Path, "/local/comic/"):
+			m.serveComic(w, r, strings.TrimPrefix(r.URL.Path, "/local/comic/"))
 		case strings.HasPrefix(r.URL.Path, "/local/cover/"):
 			m.serveCover(w, r, strings.TrimPrefix(r.URL.Path, "/local/cover/"))
 		case r.URL.Path == "/local/avatar":
@@ -91,6 +97,67 @@ func (m *MediaHandler) serveBook(w http.ResponseWriter, r *http.Request, id stri
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	http.ServeContent(w, r, filepath.Base(filePath), info.ModTime(), f)
+}
+
+func (m *MediaHandler) serveComic(w http.ResponseWriter, r *http.Request, rest string) {
+	// Routes:
+	//   GET /local/comic/{id}/pages
+	//   GET /local/comic/{id}/page/{url-encoded-name}
+	id, sub, ok := strings.Cut(rest, "/")
+	if !ok || !isSafeID(id) {
+		http.Error(w, "invalid comic route", http.StatusBadRequest)
+		return
+	}
+
+	var filePath, format string
+	err := m.db.QueryRow(`SELECT file_path, format FROM items WHERE id = ?`, id).Scan(&filePath, &format)
+	if errors.Is(err, sql.ErrNoRows) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		http.Error(w, "database error", http.StatusInternalServerError)
+		return
+	}
+	if format != "cbr" {
+		http.Error(w, "unsupported comic archive format", http.StatusBadRequest)
+		return
+	}
+
+	if sub == "pages" {
+		pages, err := metadata.ListCBRPages(filePath)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(pages)
+		return
+	}
+
+	if encodedName, isPage := strings.CutPrefix(sub, "page/"); isPage && encodedName != "" {
+		pageName, err := url.PathUnescape(encodedName)
+		if err != nil {
+			http.Error(w, "invalid page name", http.StatusBadRequest)
+			return
+		}
+		data, mimeType, err := metadata.ReadCBRPage(filePath, pageName)
+		if errors.Is(err, os.ErrNotExist) {
+			http.NotFound(w, r)
+			return
+		}
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", mimeType)
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		_, _ = w.Write(data)
+		return
+	}
+
+	http.NotFound(w, r)
 }
 
 func (m *MediaHandler) serveCover(w http.ResponseWriter, r *http.Request, id string) {

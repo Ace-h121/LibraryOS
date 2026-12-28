@@ -30,11 +30,27 @@ declare module 'foliate-js/view.js' {
       setStyles?: (css: string) => void
       setAttribute?: (name: string, value: string) => void
     }
-    open: (book: File | Blob | string) => Promise<void>
+    open: (book: File | Blob | string | FoliateBook) => Promise<void>
     init: (opts: { lastLocation?: string; showTextStart?: boolean }) => Promise<void>
     goTo: (target: string | number | { fraction: number }) => Promise<unknown>
     prev: (distance?: number) => Promise<void>
     next: (distance?: number) => Promise<void>
     close: () => void
   }
+}
+
+declare module 'foliate-js/comic-book.js' {
+  import type { FoliateBook } from 'foliate-js/view.js'
+
+  export interface ComicLoader {
+    entries: Array<{ filename: string }>
+    loadBlob: (name: string) => Promise<Blob>
+    getSize: (name: string) => number
+    getComment: () => Promise<string>
+  }
+
+  export function makeComicBook(
+    loader: ComicLoader,
+    file: File,
+  ): Promise<FoliateBook>
 }

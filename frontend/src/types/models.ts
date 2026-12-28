@@ -23,6 +23,8 @@ export const BUILTIN_FORMATS = new Set([
   'txt',
   'md',
   'html',
+  'cbt',
+  'cbr',
 ])
 
 export interface Profile {

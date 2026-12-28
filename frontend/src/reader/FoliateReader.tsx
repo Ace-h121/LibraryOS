@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useRef, useState, forwardRef } from 're
 import type { FoliateTocItem, FoliateViewElement } from 'foliate-js/view.js'
 import { basename } from '../lib/format'
 import type { Item, ReaderPrefs } from '../types/models'
+import { makeTarLoader } from './tarLoader'
 
 export interface ReaderHandle {
   prev: () => void
@@ -226,17 +227,23 @@ export const FoliateReader = forwardRef<ReaderHandle, FoliateReaderProps>(
 
           if (cancelled || !containerRef.current) return
 
-          // Fetch the file from Go's Range-capable `/local/book/{id}` middleware and wrap it
-          // in a File with the real extension so foliate-js selects the right parser (CBZ/FB2/EPUB/MOBI).
-          const resp = await fetch(`/local/book/${item.id}`)
-          if (!resp.ok) {
-            throw new Error(`Could not load file (HTTP ${resp.status})`)
+          const fmt = item.format.toLowerCase()
+          const fileName = basename(item.filePath) || `${item.id}.${fmt}`
+
+          // Prepare the book input without downloading whole `.cbr` archives into WebView RAM.
+          let file: File | null = null
+          if (fmt !== 'cbr') {
+            // Fetch the file from Go's Range-capable `/local/book/{id}` middleware and wrap it
+            // in a File with the real extension so foliate-js selects the right parser (CBZ/FB2/EPUB/MOBI).
+            const resp = await fetch(`/local/book/${item.id}`)
+            if (!resp.ok) {
+              throw new Error(`Could not load file (HTTP ${resp.status})`)
+            }
+            const blob = await resp.blob()
+            file = new File([blob], fileName, {
+              type: item.mimeType || blob.type,
+            })
           }
-          const blob = await resp.blob()
-          const fileName = basename(item.filePath) || `${item.id}.${item.format}`
-          const file = new File([blob], fileName, {
-            type: item.mimeType || blob.type,
-          })
 
           if (cancelled || !containerRef.current) return
 
@@ -282,7 +289,49 @@ export const FoliateReader = forwardRef<ReaderHandle, FoliateReaderProps>(
             })
           })
 
-          await view.open(file)
+          // Stream `.cbr` (RAR or misnamed ZIP) pages lazily from Go so large comics never need JS/WASM decoding.
+          if (fmt === 'cbr') {
+            const pagesRes = await fetch(`/local/comic/${item.id}/pages`)
+            if (!pagesRes.ok) {
+              const detail = (await pagesRes.text()).trim()
+              throw new Error(
+                detail || `Could not list CBR pages (HTTP ${pagesRes.status})`,
+              )
+            }
+            const pages: Array<{ name: string; size: number }> = await pagesRes.json()
+            if (cancelled) return
+
+            const { makeComicBook } = await import('foliate-js/comic-book.js')
+            const sizeByName = new Map(pages.map((p) => [p.name, p.size]))
+            const loader = {
+              entries: pages.map((p) => ({ filename: p.name })),
+              loadBlob: async (name: string) => {
+                const pageRes = await fetch(
+                  `/local/comic/${item.id}/page/${encodeURIComponent(name)}`,
+                )
+                if (!pageRes.ok) {
+                  const detail = (await pageRes.text()).trim()
+                  throw new Error(
+                    detail || `Could not load page "${name}" (HTTP ${pageRes.status})`,
+                  )
+                }
+                return pageRes.blob()
+              },
+              getSize: (name: string) => sizeByName.get(name) ?? 0,
+              getComment: async () => '',
+            }
+            const virtualFile = new File([], fileName, { type: item.mimeType })
+            const book = await makeComicBook(loader, virtualFile)
+            await view.open(book)
+          } else if (fmt === 'cbt' && file) {
+            // Open `.cbt` archives via our lightweight TAR loader + foliate-js's comic-book engine.
+            const { makeComicBook } = await import('foliate-js/comic-book.js')
+            const loader = await makeTarLoader(file)
+            const book = await makeComicBook(loader, file)
+            await view.open(book)
+          } else if (file) {
+            await view.open(file)
+          }
           if (cancelled) return
 
           // Apply initial styling before first render.

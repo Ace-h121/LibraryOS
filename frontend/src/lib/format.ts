@@ -66,6 +66,7 @@ export function formatBadgeClass(format: string): string {
       return 'bg-sky-500/25 text-sky-200 border-sky-400/40'
     case 'pdf':
       return 'bg-rose-500/25 text-rose-200 border-rose-400/40'
+    case 'cbt':
     case 'cbz':
     case 'cbr':
       return 'bg-amber-500/25 text-amber-200 border-amber-400/40'

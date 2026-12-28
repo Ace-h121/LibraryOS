@@ -80,7 +80,7 @@ export function SteamSelect<T extends string = string>({
         <ul
           role="listbox"
           aria-label={ariaLabel}
-          className="steam-scroll absolute right-0 z-40 mt-1.5 max-h-64 min-w-[180px] overflow-y-auto rounded-xl border border-white/12 bg-[var(--steam-bg-elevated)] p-1 shadow-2xl"
+          className="steam-scroll absolute left-0 z-40 mt-1.5 max-h-64 min-w-[180px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-white/12 bg-[var(--steam-bg-elevated)] p-1 shadow-2xl sm:right-0 sm:left-auto"
         >
           {options.map((opt) => {
             const active = opt.value === value

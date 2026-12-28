@@ -36,7 +36,7 @@ export function HeroBanner({
   const isResume = item.progressPct > 0 && item.progressPct < 100
 
   return (
-    <section className="relative flex min-h-[340px] w-full items-end border-b border-white/8 bg-[var(--steam-bg)]">
+    <section className="relative flex min-h-[240px] w-full items-end border-b border-white/8 bg-[var(--steam-bg)] sm:min-h-[340px]">
       {/* Clip only the blurred backdrop layer so popovers (e.g. Add to Bookshelf) never get clipped */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         {item.coverUrl ? (
@@ -71,7 +71,7 @@ export function HeroBanner({
         />
       </div>
 
-      <div className="relative z-10 flex w-full max-w-6xl items-end gap-7 px-8 pt-10 pb-8">
+      <div className="relative z-10 flex w-full max-w-6xl items-end gap-5 px-4 pt-6 pb-6 sm:gap-7 sm:px-8 sm:pt-10 sm:pb-8">
         {/* Crisp foreground cover */}
         <button
           onClick={() => onDetails(item)}
@@ -125,10 +125,10 @@ export function HeroBanner({
           </div>
 
           <div>
-            <h1 className="line-clamp-2 text-3xl font-bold tracking-tight text-white md:text-4xl">
+            <h1 className="line-clamp-2 text-2xl font-bold tracking-tight text-white sm:text-3xl md:text-4xl">
               {item.title}
             </h1>
-            <p className="mt-1 text-base text-[#b8c7d9]">
+            <p className="mt-1 text-sm text-[#b8c7d9] sm:text-base">
               {item.author || 'Unknown author'}
             </p>
           </div>

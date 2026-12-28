@@ -581,7 +581,7 @@ export default function App() {
       {/* Toast notification */}
       {toast && (
         <div
-          className={`fixed right-5 bottom-5 z-50 rounded-xl border px-4 py-2.5 text-sm shadow-2xl backdrop-blur-md ${
+          className={`fixed right-4 bottom-4 left-4 z-50 rounded-xl border px-4 py-2.5 text-sm shadow-2xl backdrop-blur-md sm:right-5 sm:bottom-5 sm:left-auto sm:max-w-sm ${
             toast.tone === 'error'
               ? 'border-rose-500/50 bg-rose-950/90 text-rose-100'
               : 'border-[var(--steam-accent)] bg-[var(--steam-bg-elevated)]/95 text-[#e6edf5]'

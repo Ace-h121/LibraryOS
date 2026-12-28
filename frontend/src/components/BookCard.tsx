@@ -64,7 +64,11 @@ export function BookCard({
               item.title + item.format,
             )}`}
           >
-            <BookOpen className="h-6 w-6 text-white/35" />
+            <BookOpen
+              className={`h-6 w-6 text-white/35 ${
+                appearance.showFormatBadges ? 'mt-5' : ''
+              }`}
+            />
             <div>
               <p className="line-clamp-4 text-sm font-semibold leading-snug text-white/95">
                 {item.title}

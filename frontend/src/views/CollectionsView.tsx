@@ -51,7 +51,7 @@ export function CollectionsView({
   }
 
   return (
-    <div className="space-y-8 px-8 py-6 pb-14">
+    <div className="space-y-6 px-4 py-5 pb-14 sm:space-y-8 sm:px-8 sm:py-6">
       <div>
         <h1 className="text-2xl font-bold text-white">Collections</h1>
         <p className="text-xs text-[#93a4b8]">
@@ -62,7 +62,7 @@ export function CollectionsView({
       {/* Create collection form */}
       <form
         onSubmit={handleCreate}
-        className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)] p-5 sm:flex-row sm:items-end"
+        className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)] p-4 sm:flex-row sm:items-end sm:p-5"
       >
         <label className="flex-1 space-y-1">
           <span className="text-xs font-medium text-[#93a4b8]">New Shelf Name</span>

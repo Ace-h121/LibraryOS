@@ -64,8 +64,8 @@ export function HomeView({
   // Empty library onboarding state.
   if (items.length === 0) {
     return (
-      <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-        <div className="max-w-md space-y-4 rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)]/90 p-10 shadow-2xl">
+      <div className="flex h-full flex-col items-center justify-center px-4 text-center sm:px-6">
+        <div className="max-w-md space-y-4 rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)]/90 p-6 shadow-2xl sm:p-10">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--steam-surface)] text-[var(--steam-accent)]">
             <BookPlus className="h-8 w-8" />
           </div>
@@ -90,7 +90,7 @@ export function HomeView({
   const featured = hoveredItem ?? continueReading[0] ?? recentlyAdded[0]
 
   return (
-    <div className="space-y-8 pb-12">
+    <div className="space-y-6 pb-12 sm:space-y-8">
       <HeroBanner
         item={featured}
         collections={collections}

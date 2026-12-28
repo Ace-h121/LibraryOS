@@ -235,19 +235,19 @@ export function libraryGridStyle(density: CardDensity): CSSProperties {
   switch (density) {
     case 'compact':
       return {
-        gridTemplateColumns: 'repeat(auto-fill, minmax(124px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(min(124px, 100%), 1fr))',
         gap: '12px',
       }
     case 'large':
       return {
-        gridTemplateColumns: 'repeat(auto-fill, minmax(248px, 1fr))',
-        gap: '24px',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(min(248px, 100%), 1fr))',
+        gap: '20px',
       }
     case 'comfortable':
     default:
       return {
-        gridTemplateColumns: 'repeat(auto-fill, minmax(176px, 1fr))',
-        gap: '20px',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(min(156px, 100%), 1fr))',
+        gap: '16px',
       }
   }
 }
@@ -257,18 +257,18 @@ export function collectionGridStyle(density: CardDensity): CSSProperties {
   switch (density) {
     case 'compact':
       return {
-        gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(min(220px, 100%), 1fr))',
         gap: '12px',
       }
     case 'large':
       return {
-        gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(min(380px, 100%), 1fr))',
         gap: '24px',
       }
     case 'comfortable':
     default:
       return {
-        gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(min(290px, 100%), 1fr))',
         gap: '20px',
       }
   }

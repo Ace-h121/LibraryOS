@@ -51,12 +51,12 @@ export function TopBar({
   const brandTitle = appearance.brandName || 'LibraryOS'
 
   return (
-    <header className="relative z-30 flex h-16 shrink-0 items-center justify-between border-b border-white/8 bg-[var(--steam-bg-elevated)]/92 px-3 backdrop-blur-md sm:px-6">
+    <header className="relative z-30 flex h-14 shrink-0 items-center justify-between gap-1 border-b border-white/8 bg-[var(--steam-bg-elevated)]/92 px-2 backdrop-blur-md sm:h-16 sm:gap-2 sm:px-6">
       {/* Customizable brand icon/title + primary navigation tabs */}
-      <div className="flex min-w-0 items-center gap-2 sm:gap-6">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-3 lg:gap-6">
         <button
           onClick={() => onNavigate('home')}
-          className="flex shrink-0 items-center gap-2.5 rounded-lg px-1 py-1 text-left transition hover:opacity-90"
+          className="flex shrink-0 items-center gap-2 rounded-lg p-1 text-left transition hover:opacity-90"
           title={`${brandTitle} Home`}
         >
           <BrandIcon
@@ -69,13 +69,13 @@ export function TopBar({
               Library<span className="text-[var(--steam-accent)]">OS</span>
             </span>
           ) : (
-            <span className="hidden max-w-[160px] truncate text-base font-semibold tracking-wide text-white sm:inline">
+            <span className="hidden max-w-[120px] truncate text-base font-semibold tracking-wide text-white sm:inline lg:max-w-[160px]">
               {brandTitle}
             </span>
           )}
         </button>
 
-        <nav className="flex items-center gap-0.5 sm:gap-1" aria-label="Main navigation">
+        <nav className="flex shrink-0 items-center gap-0.5 sm:gap-1" aria-label="Main navigation">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             // Keep Library highlighted while viewing a specific book's detail page.
             const isActive =
@@ -86,20 +86,20 @@ export function TopBar({
                 onClick={() => onNavigate(id)}
                 title={label}
                 aria-label={label}
-                className={`relative flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition sm:px-3.5 ${
+                className={`relative flex shrink-0 items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium whitespace-nowrap transition sm:px-3 sm:py-2 lg:px-3.5 ${
                   isActive
                     ? 'bg-[var(--steam-surface)] text-white shadow-inner'
                     : 'text-[#93a4b8] hover:bg-white/6 hover:text-white'
                 }`}
               >
                 <Icon
-                  className={`h-4 w-4 ${
+                  className={`h-4 w-4 shrink-0 ${
                     isActive ? 'text-[var(--steam-accent)]' : ''
                   }`}
                 />
-                <span className="hidden md:inline">{label}</span>
+                <span className="hidden lg:inline">{label}</span>
                 {isActive && (
-                  <span className="absolute right-2 bottom-0 left-2 h-0.5 rounded-full bg-[var(--steam-accent)] sm:right-2.5 sm:left-2.5" />
+                  <span className="absolute right-1.5 bottom-0 left-1.5 h-0.5 rounded-full bg-[var(--steam-accent)] sm:right-2.5 sm:left-2.5" />
                 )}
               </button>
             )
@@ -107,8 +107,8 @@ export function TopBar({
         </nav>
       </div>
 
-      {/* Center search box (press "/" anywhere to focus) */}
-      <div className="mx-4 hidden max-w-sm flex-1 md:block">
+      {/* Center search box on wide screens (xl+) — prevents colliding with nav tabs on mid-width windows */}
+      <div className="mx-4 hidden min-w-[180px] max-w-sm flex-1 xl:block">
         <div className="relative flex items-center">
           <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#627386]" />
           <input
@@ -127,11 +127,22 @@ export function TopBar({
         </div>
       </div>
 
-      {/* Right actions: Add Books, Quick Menu, Settings, Profile Avatar */}
-      <div className="flex items-center gap-2">
+      {/* Right actions: Search icon (<xl), Add Books, Quick Menu, Settings (sm+), Profile Avatar */}
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        <button
+          onClick={() => onNavigate('library')}
+          className="hidden rounded-lg p-2 text-[#93a4b8] transition hover:bg-white/8 hover:text-white sm:inline-flex xl:hidden"
+          title="Search Library"
+          aria-label="Search Library"
+        >
+          <Search className="h-4.5 w-4.5" />
+        </button>
+
         <button
           onClick={onOpenImport}
-          className="theme-btn-accent flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium shadow-sm"
+          className="theme-btn-accent flex shrink-0 items-center gap-1.5 rounded-lg p-2 text-sm font-medium whitespace-nowrap shadow-sm sm:px-3.5 sm:py-2"
+          title="Add Books"
+          aria-label="Add Books"
         >
           <Plus className="h-4 w-4" />
           <span className="hidden sm:inline">Add Books</span>
@@ -139,28 +150,31 @@ export function TopBar({
 
         <button
           onClick={onOpenQuickMenu}
-          className="rounded-lg p-2 text-[#93a4b8] transition hover:bg-white/8 hover:text-white"
+          className="rounded-lg p-1.5 text-[#93a4b8] transition hover:bg-white/8 hover:text-white sm:p-2"
           title="Quick Menu (Tab)"
+          aria-label="Quick Menu"
         >
           <SlidersHorizontal className="h-4.5 w-4.5" />
         </button>
 
         <button
           onClick={() => onNavigate('settings')}
-          className={`rounded-lg p-2 transition ${
+          className={`hidden rounded-lg p-2 transition sm:inline-flex ${
             activeView === 'settings'
               ? 'bg-[var(--steam-surface)] text-[var(--steam-accent)]'
               : 'text-[#93a4b8] hover:bg-white/8 hover:text-white'
           }`}
           title="Settings & Appearance"
+          aria-label="Settings"
         >
           <Settings className="h-4.5 w-4.5" />
         </button>
 
         <button
           onClick={() => onNavigate('profile')}
-          className="ml-1 flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-[var(--steam-accent)]/50 bg-[var(--steam-surface)] transition hover:border-[var(--steam-accent)]"
+          className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--steam-accent)]/50 bg-[var(--steam-surface)] transition hover:border-[var(--steam-accent)] sm:ml-1"
           title={profile?.displayName ?? 'Profile'}
+          aria-label="Profile"
         >
           {profile?.avatarUrl ? (
             <img

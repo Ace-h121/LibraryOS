@@ -42,33 +42,33 @@ export function BookCarousel({
 
   return (
     <section className="space-y-3">
-      <div className="flex items-end justify-between px-8">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight text-white">
+      <div className="flex flex-wrap items-end justify-between gap-2 px-4 sm:px-8">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold tracking-tight text-white sm:text-lg">
             {title}
           </h2>
           {subtitle && <p className="text-xs text-[#93a4b8]">{subtitle}</p>}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {onSeeAll && (
             <button
               onClick={onSeeAll}
-              className="mr-1 rounded-md px-2.5 py-1 text-xs font-medium text-[var(--steam-accent)] transition hover:bg-[var(--steam-accent-soft)]"
+              className="rounded-md px-2.5 py-1 text-xs font-medium text-[var(--steam-accent)] transition hover:bg-[var(--steam-accent-soft)] sm:mr-1"
             >
               View all
             </button>
           )}
           <button
             onClick={() => scrollBy(-1)}
-            className="rounded-lg border border-white/10 bg-[var(--steam-bg-elevated)]/90 p-1.5 text-[#93a4b8] transition hover:border-[var(--steam-accent)]/60 hover:text-white"
+            className="hidden rounded-lg border border-white/10 bg-[var(--steam-bg-elevated)]/90 p-1.5 text-[#93a4b8] transition hover:border-[var(--steam-accent)]/60 hover:text-white sm:inline-flex"
             aria-label={`Scroll ${title} left`}
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
           <button
             onClick={() => scrollBy(1)}
-            className="rounded-lg border border-white/10 bg-[var(--steam-bg-elevated)]/90 p-1.5 text-[#93a4b8] transition hover:border-[var(--steam-accent)]/60 hover:text-white"
+            className="hidden rounded-lg border border-white/10 bg-[var(--steam-bg-elevated)]/90 p-1.5 text-[#93a4b8] transition hover:border-[var(--steam-accent)]/60 hover:text-white sm:inline-flex"
             aria-label={`Scroll ${title} right`}
           >
             <ChevronRight className="h-4 w-4" />
@@ -78,7 +78,7 @@ export function BookCarousel({
 
       <div
         ref={scrollerRef}
-        className="no-scrollbar flex gap-4 overflow-x-auto scroll-smooth px-8 pt-2 pb-4"
+        className="no-scrollbar flex gap-3 overflow-x-auto scroll-smooth px-4 pt-2 pb-4 sm:gap-4 sm:px-8"
       >
         {items.map((item) => (
           <BookCard

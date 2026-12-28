@@ -53,7 +53,7 @@ export function SettingsView({
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-8 py-6 pb-16">
+    <div className="mx-auto max-w-4xl space-y-5 px-4 py-5 pb-16 sm:space-y-6 sm:px-8 sm:py-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white">Settings</h1>
@@ -109,7 +109,7 @@ export function SettingsView({
       ) : (
         <div className="space-y-6">
           {/* Default Import Mode */}
-          <section className="space-y-3 rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)] p-6">
+          <section className="space-y-3 rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)] p-4 sm:p-6">
             <h2 className="text-base font-semibold text-white">
               Default Storage Mode
             </h2>
@@ -141,7 +141,7 @@ export function SettingsView({
           </section>
 
           {/* Watched Folders */}
-          <section className="space-y-4 rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)] p-6">
+          <section className="space-y-4 rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)] p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-white">
@@ -205,7 +205,7 @@ export function SettingsView({
           </section>
 
           {/* External App Overrides */}
-          <section className="space-y-4 rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)] p-6">
+          <section className="space-y-4 rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)] p-4 sm:p-6">
             <div>
               <h2 className="text-base font-semibold text-white">
                 External Reader Overrides

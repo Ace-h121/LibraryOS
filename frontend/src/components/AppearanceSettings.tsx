@@ -80,7 +80,7 @@ export function AppearanceSettings({
   return (
     <div className="space-y-6">
       {/* 1. Top-Left Brand Icon & Wordmark Studio */}
-      <section className="space-y-5 rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)] p-6">
+      <section className="space-y-5 rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)] p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-white">
@@ -176,7 +176,7 @@ export function AppearanceSettings({
       </section>
 
       {/* 2. Curated Color Theme Presets */}
-      <section className="space-y-4 rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)] p-6">
+      <section className="space-y-4 rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)] p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Palette className="h-4.5 w-4.5 text-[var(--steam-accent)]" />
@@ -286,7 +286,7 @@ export function AppearanceSettings({
       </section>
 
       {/* 3. Shelves, Density & Card Style */}
-      <section className="space-y-5 rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)] p-6">
+      <section className="space-y-5 rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)] p-4 sm:p-6">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4.5 w-4.5 text-[var(--steam-accent)]" />
           <div>

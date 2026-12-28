@@ -151,7 +151,7 @@ export function ItemDetailView({
                 )}
               </div>
 
-              <h1 className="text-3xl font-bold tracking-tight text-white md:text-4xl">
+              <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl md:text-4xl">
                 {item.title}
               </h1>
               <p className="text-base text-[#b8c7d9]">
@@ -233,7 +233,7 @@ export function ItemDetailView({
       </div>
 
       {/* Main two-column detail body */}
-      <div className="grid grid-cols-1 gap-6 px-8 pt-7 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 px-4 pt-6 sm:gap-6 sm:px-8 sm:pt-7 lg:grid-cols-3">
         {/* Left column: Review editor + Synopsis */}
         <div className="space-y-6 lg:col-span-2">
           <ReviewEditor item={item} onSave={onSaveReview} />

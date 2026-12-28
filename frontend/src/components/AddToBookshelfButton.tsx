@@ -84,7 +84,7 @@ export function AddToBookshelfButton({
       </button>
 
       {open && (
-        <div className="absolute left-0 z-40 mt-2 w-72 overflow-hidden rounded-xl border border-white/12 bg-[var(--steam-bg-elevated)] shadow-2xl">
+        <div className="absolute left-0 z-40 mt-2 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-white/12 bg-[var(--steam-bg-elevated)] shadow-2xl">
           <div className="border-b border-white/8 px-3.5 py-2.5">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#93a4b8]">
               Bookshelves

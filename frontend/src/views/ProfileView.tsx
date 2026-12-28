@@ -68,9 +68,9 @@ export function ProfileView({
   }
 
   return (
-    <div className="space-y-8 px-8 py-6 pb-16">
+    <div className="space-y-6 px-4 py-5 pb-16 sm:space-y-8 sm:px-8 sm:py-6">
       {/* Steam-style profile header card */}
-      <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[var(--steam-surface)] via-[var(--steam-bg-elevated)] to-[var(--steam-bg)] p-7">
+      <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[var(--steam-surface)] via-[var(--steam-bg-elevated)] to-[var(--steam-bg)] p-5 sm:p-7">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
           {/* Avatar + hover controls */}
           <div className="group relative h-28 w-28 shrink-0 overflow-hidden rounded-2xl border-2 border-[var(--steam-accent)] bg-[var(--steam-bg)] shadow-xl">
@@ -85,7 +85,7 @@ export function ProfileView({
                 <User className="h-12 w-12 text-[var(--steam-accent)]" />
               </div>
             )}
-            <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/60 opacity-0 transition group-hover:opacity-100">
+            <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/60 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100">
               <button
                 onClick={onPickAvatar}
                 className="rounded-lg bg-[var(--steam-accent-strong)] p-2 text-white hover:brightness-110"
@@ -142,7 +142,7 @@ export function ProfileView({
             ) : (
               <>
                 <div className="flex flex-wrap items-center gap-3">
-                  <h1 className="text-3xl font-bold text-white">
+                  <h1 className="text-2xl font-bold text-white sm:text-3xl">
                     {profile?.displayName ?? 'Reader'}
                   </h1>
                   <button

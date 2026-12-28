@@ -131,8 +131,8 @@ export function LibraryView({
 
   return (
     <div className="space-y-5 px-4 py-5 pb-14 sm:space-y-6 sm:px-8 sm:py-6">
-      {/* Mobile search bar (TopBar's search input is hidden below md) */}
-      <div className="relative flex items-center md:hidden">
+      {/* Mobile / mid-width search bar (TopBar's inline search shows at xl+) */}
+      <div className="relative flex items-center xl:hidden">
         <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#627386]" />
         <input
           type="text"

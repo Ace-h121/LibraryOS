@@ -252,6 +252,28 @@ export function libraryGridStyle(density: CardDensity): CSSProperties {
   }
 }
 
+/** Inline CSS grid layout for the Collections / Bookshelves screen. */
+export function collectionGridStyle(density: CardDensity): CSSProperties {
+  switch (density) {
+    case 'compact':
+      return {
+        gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+        gap: '12px',
+      }
+    case 'large':
+      return {
+        gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))',
+        gap: '24px',
+      }
+    case 'comfortable':
+    default:
+      return {
+        gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))',
+        gap: '20px',
+      }
+  }
+}
+
 /** Inline width for horizontal carousel cards (Home shelves & live Settings preview). */
 export function carouselCardWidthPx(density: CardDensity): number {
   switch (density) {

@@ -31,6 +31,8 @@ interface WailsRuntime {
   }
   Window?: {
     ToggleFullscreen: () => Promise<void>
+    Fullscreen?: () => Promise<void>
+    UnFullscreen?: () => Promise<void>
     IsFullscreen: () => Promise<boolean>
   }
   Application?: {
@@ -162,25 +164,46 @@ export const settingsApi = {
 
 export const windowApi = {
   isFullscreen: async (): Promise<boolean> => {
+    if (document.fullscreenEnabled) {
+      return Boolean(document.fullscreenElement)
+    }
     if (window.wails?.Window?.IsFullscreen) {
       return window.wails.Window.IsFullscreen()
     }
-    return Boolean(document.fullscreenElement)
+    return false
   },
   toggleFullscreen: async (): Promise<boolean> => {
-    if (window.wails?.Window?.ToggleFullscreen) {
-      await window.wails.Window.ToggleFullscreen()
-      if (window.wails.Window.IsFullscreen) {
-        return window.wails.Window.IsFullscreen()
+    // Prefer the standard Fullscreen API: on Linux Wayland + GTK4, Wails v3.2.0's
+    // ToggleFullscreen/UnFullscreen both gate on gtk_window_is_fullscreen(), which
+    // can fail to exit fullscreen reliably on some compositors.
+    if (document.fullscreenEnabled && typeof document.documentElement.requestFullscreen === 'function') {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen()
+        return false
       }
-      return false
+      await document.documentElement.requestFullscreen()
+      return true
     }
-    if (document.fullscreenElement) {
-      await document.exitFullscreen()
-      return false
+    if (window.wails?.Window?.ToggleFullscreen) {
+      const before = window.wails.Window.IsFullscreen
+        ? await window.wails.Window.IsFullscreen()
+        : false
+      await window.wails.Window.ToggleFullscreen()
+      return !before
     }
-    await document.documentElement.requestFullscreen()
-    return true
+    return false
+  },
+  /** Subscribe to fullscreen state changes across WebKit/browser and Wails events. */
+  onFullscreenChange: (handler: (isFullscreen: boolean) => void): (() => void) => {
+    const onDomChange = () => handler(Boolean(document.fullscreenElement))
+    document.addEventListener('fullscreenchange', onDomChange)
+    const offEnter = onWailsEvent('common:WindowFullscreen', () => handler(true))
+    const offExit = onWailsEvent('common:WindowUnFullscreen', () => handler(false))
+    return () => {
+      document.removeEventListener('fullscreenchange', onDomChange)
+      offEnter()
+      offExit()
+    }
   },
   quitApp: async (): Promise<void> => {
     if (window.wails?.Application?.Quit) {

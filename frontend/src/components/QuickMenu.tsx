@@ -36,13 +36,14 @@ export function QuickMenu({
 }: QuickMenuProps) {
   const [isFullscreen, setIsFullscreen] = useState(false)
 
-  // Refresh fullscreen status whenever the Quick Menu opens.
+  // Sync fullscreen status when the Quick Menu opens and on fullscreen events.
   useEffect(() => {
     if (!open) return
     windowApi
       .isFullscreen()
       .then(setIsFullscreen)
       .catch(() => {})
+    return windowApi.onFullscreenChange(setIsFullscreen)
   }, [open])
 
   if (!open) return null

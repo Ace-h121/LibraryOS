@@ -1,10 +1,16 @@
 import { FolderKanban, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import {
+  cardFooterClasses,
+  collectionGridStyle,
+  type AppearancePrefs,
+} from '../lib/theme'
 import type { Collection, Item } from '../types/models'
 
 interface CollectionsViewProps {
   collections: Collection[]
   items: Item[]
+  appearance: AppearancePrefs
   onCreate: (name: string, description: string) => Promise<void>
   onDelete: (id: string) => Promise<void>
   onOpenCollection: (collectionId: string) => void
@@ -17,10 +23,12 @@ interface CollectionsViewProps {
 export function CollectionsView({
   collections,
   items,
+  appearance,
   onCreate,
   onDelete,
   onOpenCollection,
 }: CollectionsViewProps) {
+  const footer = cardFooterClasses(appearance.cardDensity)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [creating, setCreating] = useState(false)
@@ -103,7 +111,7 @@ export function CollectionsView({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid" style={collectionGridStyle(appearance.cardDensity)}>
           {collections.map((col) => {
             const covers = items
               .filter((it) => it.collectionIds.includes(col.id) && it.coverUrl)
@@ -112,14 +120,21 @@ export function CollectionsView({
             return (
               <div
                 key={col.id}
-                className="steam-card group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[var(--steam-bg-elevated)]"
+                className="steam-card group relative flex flex-col overflow-hidden border border-white/10 bg-[var(--steam-bg-elevated)]"
               >
                 <button
                   onClick={() => onOpenCollection(col.id)}
                   className="flex flex-1 flex-col text-left"
                 >
-                  {/* 4-cover mosaic preview */}
-                  <div className="grid h-36 grid-cols-4 gap-0.5 bg-[var(--steam-bg)]">
+                  {/* Responsive cover mosaic that scales with card width & fills partial shelves */}
+                  <div
+                    className="grid aspect-[16/7] w-full gap-0.5 bg-[var(--steam-bg)]"
+                    style={
+                      covers.length > 0
+                        ? { gridTemplateColumns: `repeat(${covers.length}, minmax(0, 1fr))` }
+                        : undefined
+                    }
+                  >
                     {covers.length > 0 ? (
                       covers.map((it) => (
                         <img
@@ -130,24 +145,26 @@ export function CollectionsView({
                         />
                       ))
                     ) : (
-                      <div className="col-span-4 flex items-center justify-center bg-gradient-to-br from-[var(--steam-surface)] to-[var(--steam-bg)]">
+                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[var(--steam-surface)] to-[var(--steam-bg)]">
                         <FolderKanban className="h-8 w-8 text-[var(--steam-accent)]/40" />
                       </div>
                     )}
                   </div>
 
-                  <div className="flex flex-1 flex-col justify-between p-4">
+                  <div className={`flex flex-1 flex-col justify-between ${footer.pad}`}>
                     <div>
-                      <h3 className="text-base font-semibold text-white group-hover:text-[var(--steam-accent)]">
+                      <h3
+                        className={`font-semibold text-white group-hover:text-[var(--steam-accent)] ${footer.title}`}
+                      >
                         {col.name}
                       </h3>
                       {col.description && (
-                        <p className="mt-1 line-clamp-2 text-xs text-[#93a4b8]">
+                        <p className={`mt-1 line-clamp-2 text-[#93a4b8] ${footer.author}`}>
                           {col.description}
                         </p>
                       )}
                     </div>
-                    <p className="mt-3 text-xs font-medium text-[#627386]">
+                    <p className={`mt-3 font-medium text-[#627386] ${footer.author}`}>
                       {col.itemCount} {col.itemCount === 1 ? 'book' : 'books'}
                     </p>
                   </div>

@@ -360,6 +360,7 @@ export default function App() {
           <CollectionsView
             collections={collections}
             items={items}
+            appearance={appearance}
             onCreate={async (name, desc) => {
               await handleCreateCollection(name, desc)
             }}

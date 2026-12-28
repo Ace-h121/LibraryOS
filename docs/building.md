@@ -13,6 +13,7 @@ Ready-to-run scripts live in [`building/`](../building/) (all accept `--skip-fro
 
 | Script | Target | Notes |
 | :--- | :--- | :--- |
+| [install-linux-deps.sh](../building/install-linux-deps.sh) | Linux deps (Ubuntu/Debian, Fedora, Arch) | Auto-detects distro; supports `--runtime`, `--gtk3`, `--dry-run` |
 | [build-linux.sh](../building/build-linux.sh) | Linux (`dist/libraryos`) | Auto-enters `nix-shell` on NixOS; supports `--gtk3` fallback |
 | [build-macos.sh](../building/build-macos.sh) | macOS (`dist/LibraryOS.app`) | Supports `--arm64`, `--amd64`, `--universal` |
 | [build-windows.ps1](../building/build-windows.ps1) | Windows (`dist\libraryos.exe`) | Native PowerShell build; supports `-Arch arm64` |
@@ -49,12 +50,22 @@ Wails v3 recognizes the `production` build tag (switches to the minified runtime
 
 ### Prerequisites
 
-| Distro | Packages |
-| :--- | :--- |
-| **NixOS** | Provided automatically by `nix-shell` (`shell.nix`) |
-| **Ubuntu 24.04+ / Debian 13+** | `sudo apt install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev` |
-| **Fedora 40+** | `sudo dnf install gcc pkgconf-pkg-config gtk4-devel webkitgtk6.0-devel` |
-| **Arch Linux** | `sudo pacman -S base-devel pkgconf gtk4 webkitgtk-6.0` |
+Run the auto-detecting helper script on **Ubuntu/Debian**, **Fedora**, or **Arch Linux**:
+
+```bash
+./building/install-linux-deps.sh            # Full build dependencies (GTK4 + WebKitGTK 6.0)
+./building/install-linux-deps.sh --runtime  # Runtime libraries only (to run a prebuilt binary)
+./building/install-linux-deps.sh --gtk3     # GTK3 + WebKit2GTK 4.1 fallback for older distros
+```
+
+Or install manually:
+
+| Distro | Build Requirements | Runtime Only (prebuilt binary) |
+| :--- | :--- | :--- |
+| **NixOS** | Provided automatically by `nix-shell` (`shell.nix`) | Run inside `nix-shell` or package via Nix |
+| **Ubuntu 24.04+ / Debian 13+** | `sudo apt install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev xdg-utils` | `sudo apt install libgtk-4-1 libwebkitgtk-6.0-4 libsoup-3.0-0 libglib2.0-0 xdg-utils` |
+| **Fedora 40+** | `sudo dnf install gcc pkgconf-pkg-config gtk4-devel webkitgtk6.0-devel xdg-utils` | `sudo dnf install gtk4 webkitgtk6.0 libsoup3 glib2 xdg-utils` |
+| **Arch Linux** | `sudo pacman -S --needed base-devel pkgconf gtk4 webkitgtk-6.0 xdg-utils` | `sudo pacman -S --needed gtk4 webkitgtk-6.0 libsoup3 glib2 xdg-utils` |
 
 ### Build Command (GTK4 + WebKitGTK 6.0 — default)
 

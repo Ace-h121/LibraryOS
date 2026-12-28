@@ -33,9 +33,10 @@ go run .
 
 ### Debian / Ubuntu / Fedora / Arch
 
-Install the GTK4 + WebKitGTK 6.0 development packages for your distro, then run:
+Install the GTK4 + WebKitGTK 6.0 dependencies automatically (or see [Building Full Binaries](building.md) for manual commands and runtime-only packages):
 
 ```bash
+./building/install-linux-deps.sh
 cd frontend && pnpm install && pnpm run build && cd ..
 go run .
 ```

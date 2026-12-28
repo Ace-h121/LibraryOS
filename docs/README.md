@@ -7,6 +7,7 @@ Welcome to **LibraryOS** — an offline-first, cross-platform desktop digital bo
 | Doc | What it covers |
 | :--- | :--- |
 | [Getting Started](getting-started.md) | Environment setup (NixOS `shell.nix`, Linux, macOS, Windows), build/run commands, tests, and common gotchas |
+| [Building Release Binaries](building.md) | Producing standalone offline binaries for Linux, macOS, and Windows (plus CI matrix example) |
 | [Architecture](architecture.md) | High-level system diagram, Go/frontend module map, SQLite schema, Wails v3 IPC bridge, and media streaming |
 | [Contributing & Recipes](contributing.md) | Step-by-step guides for adding backend methods, book formats, UI views, tests, and post-MVP Kiwix `.zim` support |
 

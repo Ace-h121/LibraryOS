@@ -57,8 +57,10 @@ go build -o libraryos .    # libraryos.exe on Windows
 | Rebuild frontend bundle | `cd frontend && pnpm run build` |
 | Type-check frontend only | `cd frontend && pnpm exec tsc --noEmit` |
 | Run Go vet & all unit tests | `go vet ./... && go test -v ./internal/...` |
-| Build standalone desktop binary | `nix-shell --run "go build -o libraryos ."` |
+| Build standalone desktop binary | `nix-shell --run "go build -tags production -ldflags='-s -w' -o libraryos ."` |
 | Run app locally (NixOS) | `nix-shell --run "go run ."` |
+
+For full release build steps across **Linux, macOS, and Windows** (including `.app` bundles, hiding the Windows console window, and a GitHub Actions matrix), see [Building Full Binaries](building.md).
 
 > [!NOTE]
 > `main.go` embeds `frontend/dist` at compile time via `//go:embed all:frontend/dist`.

@@ -61,6 +61,7 @@ cd frontend && pnpm run build
 
 Developer onboarding docs live in [`docs/`](docs/README.md):
 - [Getting Started](docs/getting-started.md) — setup, builds, tests, and troubleshooting
+- [Building Full Binaries](docs/building.md) — standalone release builds for Linux, macOS, Windows, and CI
 - [Architecture](docs/architecture.md) — module map, Wails v3 bridge, media streaming, and schema
 - [Contributing & Recipes](docs/contributing.md) — adding backend methods, book formats, and Kiwix plans
 

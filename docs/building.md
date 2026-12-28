@@ -1,0 +1,203 @@
+# Building Full Binaries (Linux, macOS, Windows)
+
+LibraryOS compiles to a **single self-contained offline binary** with the React frontend, icons, and `pdf.js` worker embedded inside via `//go:embed all:frontend/dist`.
+
+> [!IMPORTANT]
+> **Build natively on each OS (recommended):** While all of LibraryOS's own backend logic is pure Go (`modernc.org/sqlite` needs no CGo), **Wails v3** binds against each OS's native webview layer (WebKitGTK on Linux, WebKit/Cocoa on macOS, WebView2 on Windows). Because of that, the most reliable way to produce release binaries is building on each target OS — locally or via a CI matrix (example at the bottom).
+
+---
+
+## Quick Build Scripts (`building/`)
+
+Ready-to-run scripts live in [`building/`](../building/) (all accept `--skip-frontend` / `-SkipFrontend` if `frontend/dist` is already built):
+
+| Script | Target | Notes |
+| :--- | :--- | :--- |
+| [build-linux.sh](../building/build-linux.sh) | Linux (`dist/libraryos`) | Auto-enters `nix-shell` on NixOS; supports `--gtk3` fallback |
+| [build-macos.sh](../building/build-macos.sh) | macOS (`dist/LibraryOS.app`) | Supports `--arm64`, `--amd64`, `--universal` |
+| [build-windows.ps1](../building/build-windows.ps1) | Windows (`dist\libraryos.exe`) | Native PowerShell build; supports `-Arch arm64` |
+| [build-windows-cross.sh](../building/build-windows-cross.sh) | Windows (`dist/libraryos.exe`) | Cross-compiles from Linux/macOS with `CGO_ENABLED=0` |
+
+---
+
+## Step 0: Always Build the Frontend First
+
+Before running any Go or Wails build command, compile the embedded frontend bundle:
+
+```bash
+cd frontend
+pnpm install --frozen-lockfile   # or `pnpm install` if no lockfile yet
+pnpm run build                   # runs `tsc --noEmit && vite build`
+cd ..
+```
+
+This outputs `frontend/dist/`, which `main.go` embeds directly into the final executable.
+
+---
+
+## Common Production Flags
+
+Wails v3 recognizes the `production` build tag (switches to the minified runtime and disables dev-server hooks):
+
+- `-tags production` — required for release builds
+- `-ldflags="-s -w"` — strips debug symbols/DWARF to significantly reduce binary size
+- `-ldflags="-H windowsgui -s -w"` — Windows only; hides the background console window when double-clicking `libraryos.exe`
+
+---
+
+## Linux
+
+### Prerequisites
+
+| Distro | Packages |
+| :--- | :--- |
+| **NixOS** | Provided automatically by `nix-shell` (`shell.nix`) |
+| **Ubuntu 24.04+ / Debian 13+** | `sudo apt install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev` |
+| **Fedora 40+** | `sudo dnf install gcc pkgconf-pkg-config gtk4-devel webkitgtk6.0-devel` |
+| **Arch Linux** | `sudo pacman -S base-devel pkgconf gtk4 webkitgtk-6.0` |
+
+### Build Command (GTK4 + WebKitGTK 6.0 — default)
+
+On **NixOS**:
+
+```bash
+nix-shell --run 'go build -tags production -ldflags="-s -w" -o dist/libraryos .'
+```
+
+On **Debian / Ubuntu / Fedora / Arch**:
+
+```bash
+go build -tags production -ldflags="-s -w" -o dist/libraryos .
+```
+
+### Older Linux Distros (GTK3 + WebKit2GTK 4.1 fallback)
+
+For older distros without WebKitGTK 6.0 (e.g., Ubuntu 22.04 LTS, Debian 12), install `libgtk-3-dev` + `libwebkit2gtk-4.1-dev` and add the `gtk3` tag:
+
+```bash
+go build -tags "production gtk3" -ldflags="-s -w" -o dist/libraryos .
+```
+
+### Optional: Desktop Menu Entry (`~/.local/share/applications/libraryos.desktop`)
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=LibraryOS
+Comment=Offline digital book library and reader
+Exec=/path/to/libraryos
+Terminal=false
+Categories=Office;Education;Utility;
+```
+
+---
+
+## macOS
+
+### Prerequisites
+
+- Xcode Command Line Tools:
+  ```bash
+  xcode-select --install
+  ```
+- Go `1.26+`, Node.js `22+`, `pnpm`
+
+### Build Single-Arch Binary
+
+Apple Silicon (`arm64`):
+
+```bash
+CGO_ENABLED=1 GOARCH=arm64 go build -tags production -ldflags="-s -w" -o dist/libraryos-arm64 .
+```
+
+Intel (`amd64`):
+
+```bash
+CGO_ENABLED=1 GOARCH=amd64 go build -tags production -ldflags="-s -w" -o dist/libraryos-amd64 .
+```
+
+### Optional: Universal Binary (`arm64` + `amd64`)
+
+```bash
+lipo -create -output dist/libraryos dist/libraryos-arm64 dist/libraryos-amd64
+```
+
+### Optional: Wrap as a Clickable `LibraryOS.app` Bundle
+
+```bash
+mkdir -p dist/LibraryOS.app/Contents/MacOS
+cp dist/libraryos dist/LibraryOS.app/Contents/MacOS/LibraryOS
+chmod +x dist/LibraryOS.app/Contents/MacOS/LibraryOS
+
+cat > dist/LibraryOS.app/Contents/Info.plist <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key><string>LibraryOS</string>
+  <key>CFBundleIdentifier</key><string>dev.libraryos.app</string>
+  <key>CFBundleName</key><string>LibraryOS</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+EOF
+```
+
+> [!NOTE]
+> Unsigned `.app` bundles trigger macOS Gatekeeper on other machines. For public distribution, sign with `codesign` and notarize with `xcrun notarytool`.
+
+---
+
+## Windows
+
+### Prerequisites
+
+- Go `1.26+`, Node.js `22+`, `pnpm`
+- **WebView2 Runtime** (preinstalled on Windows 11 and modern Windows 10)
+- Build runs cleanly with standard PowerShell or Command Prompt (no Visual Studio C++ compiler required for Wails v3 on Windows).
+
+### Build Command (PowerShell)
+
+```powershell
+# Build frontend first
+Set-Location frontend
+pnpm install
+pnpm run build
+Set-Location ..
+
+# Build GUI executable without a console window
+go build -tags production -ldflags="-H windowsgui -s -w" -o dist\libraryos.exe .
+```
+
+### Cross-Compiling Windows from Linux/macOS (Experimental)
+
+Because Wails v3 uses native Windows APIs via Go syscalls rather than CGo, you can often produce `libraryos.exe` directly from Linux/macOS after building `frontend/dist`:
+
+```bash
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
+  go build -tags production -ldflags="-H windowsgui -s -w" -o dist/libraryos.exe .
+```
+
+> [!TIP]
+> Always test a cross-compiled `libraryos.exe` on a real Windows machine before releasing it — native dialogs, drag-and-drop, and `rundll32` external launching should be verified on Windows itself.
+
+---
+
+## Optional: Using the `wails3` CLI
+
+If you install the Wails v3 CLI (`go install github.com/wailsapp/wails/v3/cmd/wails3@latest`), you can also use Wails's packaging tooling (`wails3 build`, `wails3 package`) to generate installers, icons, and platform manifests once you configure a `build/` directory.
+
+---
+
+## Post-Build Verification Checklist
+
+Before distributing any binary, test it with **network disconnected**:
+- [ ] App launches without `"Wails runtime unavailable"` errors
+- [ ] Importing an `.epub`, `.pdf`, `.cbz`, or `.md` file works (both in-place and copy-to-library)
+- [ ] Built-in reader opens EPUB/PDF smoothly (Range streaming & local `pdf.js` worker)
+- [ ] Ratings, short reviews, bookshelves, custom colors, and custom top-left icon persist across restarts
+- [ ] **Sort** and **Collections** dropdowns render with the active dark theme
+- [ ] JSON backup export/import succeeds

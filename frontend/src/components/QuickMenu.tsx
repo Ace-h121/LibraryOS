@@ -1,3 +1,4 @@
+import { Application, System } from '@wailsio/runtime'
 import {
   FolderPlus,
   Keyboard,
@@ -10,7 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { isAndroidPlatform, windowApi } from '../lib/api'
+import { isFullscreen as checkFullscreen, onFullscreenChange, toggleFullscreen } from '../lib/window'
 import type { AppView, ReadingStats } from '../types/models'
 
 interface QuickMenuProps {
@@ -35,23 +36,22 @@ export function QuickMenu({
   onRescan,
 }: QuickMenuProps) {
   const [isFullscreen, setIsFullscreen] = useState(false)
-  const android = isAndroidPlatform()
+  const android = System.IsAndroid()
 
   // Sync fullscreen status when the Quick Menu opens and on fullscreen events.
   useEffect(() => {
     if (!open) return
-    windowApi
-      .isFullscreen()
+    checkFullscreen()
       .then(setIsFullscreen)
       .catch(() => {})
-    return windowApi.onFullscreenChange(setIsFullscreen)
+    return onFullscreenChange(setIsFullscreen)
   }, [open])
 
   if (!open) return null
 
   const handleToggleFullscreen = async () => {
     try {
-      const next = await windowApi.toggleFullscreen()
+      const next = await toggleFullscreen()
       setIsFullscreen(next)
     } catch {
       // Ignore if host windowing environment blocks fullscreen.
@@ -170,7 +170,7 @@ export function QuickMenu({
 
             <button
               type="button"
-              onClick={() => void windowApi.quitApp()}
+              onClick={() => void Application.Quit()}
               className="flex items-center justify-center gap-2 rounded-lg border border-rose-500/25 bg-rose-950/35 px-3 py-2.5 text-xs font-medium text-rose-200 transition hover:border-rose-400/60 hover:bg-rose-900/55 hover:text-white"
             >
               <Power className="h-4 w-4" />

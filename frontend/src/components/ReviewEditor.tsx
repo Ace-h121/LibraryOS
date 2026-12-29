@@ -1,6 +1,6 @@
 import { Check, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { STATUS_META } from '../lib/format'
+import { STATUS_META, toReadingStatus } from '../lib/format'
 import type { Item, ReadingStatus, ReviewInput } from '../types/models'
 import { StarRating } from './StarRating'
 
@@ -26,7 +26,7 @@ interface ReviewEditorProps {
 export function ReviewEditor({ item, onSave }: ReviewEditorProps) {
   const [rating, setRating] = useState<number | null>(item.rating)
   const [reviewText, setReviewText] = useState(item.reviewText)
-  const [status, setStatus] = useState<ReadingStatus>(item.status)
+  const [status, setStatus] = useState<ReadingStatus>(() => toReadingStatus(item.status))
   const [saving, setSaving] = useState(false)
   const [savedNotice, setSavedNotice] = useState(false)
   const [error, setError] = useState('')
@@ -35,7 +35,7 @@ export function ReviewEditor({ item, onSave }: ReviewEditorProps) {
   useEffect(() => {
     setRating(item.rating)
     setReviewText(item.reviewText)
-    setStatus(item.status)
+    setStatus(toReadingStatus(item.status))
     setError('')
     setSavedNotice(false)
   }, [item.id, item.rating, item.reviewText, item.status])

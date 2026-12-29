@@ -8,7 +8,7 @@ flowchart LR
         App["App.tsx (State, Shortcuts, Toast, Drag & Drop)"]
         Views["Views (Home, Library, Collections, Detail, Profile, Settings)"]
         Reader["Built-in Reader (foliate-js / pdf.js / marked + DOMPurify)"]
-        API["lib/api.ts (@wailsio/runtime + generated frontend/bindings/)"]
+        API["frontend/bindings/ + @wailsio/runtime"]
     end
 
     subgraph Wails["Wails v3 Host (main.go)"]
@@ -70,14 +70,14 @@ LibraryOS uses the official Wails v3 workflow:
 
 1. **`main.go` registers services** via `application.NewService(svc)`.
 2. **`wails3 generate bindings -ts -clean=true -d frontend/bindings`** inspects the Go services and outputs typed TypeScript clients + models under `frontend/bindings/`.
-3. **`frontend/src/lib/api.ts` imports `@wailsio/runtime` directly** (`Application`, `Events`, `Window`) and calls the generated functions in `frontend/bindings/` (`$Call.ByID(...)`). Because Vite bundles `@wailsio/runtime`, there is no dynamic `/wails/runtime.js` import or `window.wails` clobbering on Android.
+3. **Frontend components import directly** from `frontend/bindings/` (`$Call.ByID(...)`) and `@wailsio/runtime` (`Application`, `Events`, `System`, `Window`), and `frontend/src/types/models.ts` re-exports the generated Go model classes so there is a single source of truth across Go and TypeScript.
 
 ---
 
 ## Frontend Structure (`frontend/src/`)
 
 - `App.tsx` — Central state container, navigation history, global keyboard shortcuts (`/` search, `Tab` quick menu, `Esc` back/close), OS drag-and-drop toast/refresh, and fullscreen reader mount.
-- `lib/api.ts` — Thin typed wrappers over the generated `frontend/bindings/` services and `@wailsio/runtime` (`Events.On`, `Window`, `Application`).
+- `lib/window.ts` — Fullscreen helper combining the standard Fullscreen API (for reliable Wayland GTK4 exit-fullscreen) with `@wailsio/runtime`'s `Window` fallback.
 - `lib/format.ts` — Shared formatting helpers (bytes, relative dates, status chips, format badge colors, placeholder cover gradients).
 - `lib/theme.ts` — Theme presets, color customization CSS variables (`--steam-*`), card density/radius sizing helpers, and custom brand name/icon settings.
 - `components/` — Reusable SteamOS visual primitives (`TopBar`, `BrandIcon`, `HeroBanner`, `BookCarousel`, `BookCard`, `StarRating`, `ReviewEditor`, `ImportModal`, `EditMetaModal`, `QuickMenu` with fullscreen & quit controls, `AppearanceSettings`, `SteamSelect`, `AddToBookshelfButton`, `AddBooksToShelfModal`).

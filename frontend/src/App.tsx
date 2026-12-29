@@ -1,18 +1,23 @@
+import { Events, System } from '@wailsio/runtime'
 import { BookPlus } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import * as LibraryService from '../bindings/libraryos/internal/library/service.js'
+import * as ProfileService from '../bindings/libraryos/internal/profile/service.js'
+import * as SettingsService from '../bindings/libraryos/internal/settings/service.js'
 import { ImportModal } from './components/ImportModal'
 import { QuickMenu } from './components/QuickMenu'
 import { TopBar } from './components/TopBar'
-import { isAndroidPlatform, libraryApi, onWailsEvent, profileApi, settingsApi, windowApi } from './lib/api'
 import {
   appearanceToSettings,
   applyAppearanceToDOM,
   parseAppearance,
   type AppearancePrefs,
 } from './lib/theme'
+import { toggleFullscreen } from './lib/window'
 import { ReaderShell } from './reader/ReaderShell'
 import {
   BUILTIN_FORMATS,
+  ItemQuery,
   type AppView,
   type Collection,
   type ImportResult,
@@ -25,6 +30,23 @@ import {
   type UpdateMetadataInput,
   type WatchedFolder,
 } from './types/models'
+
+declare global {
+  interface Window {
+    __libraryosHandleBack?: () => boolean
+  }
+}
+
+function toStringMap(
+  raw: { [key: string]: string | undefined } | null | undefined,
+): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (!raw) return out
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v === 'string') out[k] = v
+  }
+  return out
+}
 import { CollectionsView } from './views/CollectionsView'
 import { HomeView } from './views/HomeView'
 import { ItemDetailView } from './views/ItemDetailView'
@@ -76,18 +98,18 @@ export default function App() {
   const refreshAll = useCallback(async () => {
     const [nextItems, nextCols, nextProfile, nextStats, nextSettings, nextFolders] =
       await Promise.all([
-        libraryApi.listItems({}),
-        libraryApi.listCollections(),
-        profileApi.getProfile(),
-        profileApi.getStats(),
-        settingsApi.getAll(),
-        libraryApi.listWatchedFolders(),
+        LibraryService.ListItems(new ItemQuery()),
+        LibraryService.ListCollections(),
+        ProfileService.GetProfile(),
+        ProfileService.GetStats(),
+        SettingsService.GetAll(),
+        LibraryService.ListWatchedFolders(),
       ])
     setItems(nextItems)
     setCollections(nextCols)
     setProfile(nextProfile)
     setStats(nextStats)
-    setSettings(nextSettings)
+    setSettings(toStringMap(nextSettings))
     setWatchedFolders(nextFolders)
   }, [])
 
@@ -105,25 +127,23 @@ export default function App() {
 
   // Refresh automatically whenever OS drag-and-drop imports files on the Go side.
   useEffect(() => {
-    return onWailsEvent<{ result: ImportResult; error: string }>(
-      'library:files-imported',
-      (payload) => {
-        if (payload?.error) {
-          showToast(payload.error, 'error')
-        } else if (payload?.result) {
-          const { added, skipped } = payload.result
-          showToast(
-            `Imported ${added} book(s)${skipped > 0 ? ` · ${skipped} duplicate(s) skipped` : ''}`,
-          )
-        }
-        void refreshAll()
-      },
-    )
+    return Events.On('library:files-imported', (ev) => {
+      const payload = ev.data as { result?: ImportResult; error?: string } | undefined
+      if (payload?.error) {
+        showToast(payload.error, 'error')
+      } else if (payload?.result) {
+        const { added, skipped } = payload.result
+        showToast(
+          `Imported ${added} book(s)${skipped > 0 ? ` · ${skipped} duplicate(s) skipped` : ''}`,
+        )
+      }
+      void refreshAll()
+    })
   }, [refreshAll, showToast])
 
   // Subtle visual overlay when dragging files over the window (desktop only).
   useEffect(() => {
-    if (isAndroidPlatform()) return
+    if (System.IsAndroid()) return
     const onEnter = (e: DragEvent) => {
       if (!e.dataTransfer?.types.includes('Files')) return
       dragDepthRef.current += 1
@@ -156,7 +176,7 @@ export default function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'F11') {
         e.preventDefault()
-        void windowApi.toggleFullscreen()
+        void toggleFullscreen()
         return
       }
       if (readingItemId) return
@@ -233,7 +253,7 @@ export default function App() {
       reader_font_family: next.fontFamily,
     }
     setSettings((prev) => ({ ...prev, ...patch }))
-    await settingsApi.setMany(patch)
+    await SettingsService.SetMany(patch)
   }
 
   const navigate = (next: AppView) => {
@@ -250,7 +270,7 @@ export default function App() {
   const openItemToRead = async (item: Item) => {
     if (BUILTIN_FORMATS.has(item.format.toLowerCase()) && !item.missing) {
       try {
-        const updated = await libraryApi.markOpened(item.id)
+        const updated = await LibraryService.MarkOpened(item.id)
         setItems((prev) => prev.map((x) => (x.id === updated.id ? updated : x)))
       } catch {
         // Still allow reading even if updating timestamp failed.
@@ -263,7 +283,7 @@ export default function App() {
 
   const openExternally = async (item: Item) => {
     try {
-      await libraryApi.openExternally(item.id)
+      await LibraryService.OpenExternally(item.id)
       await refreshAll()
     } catch (err) {
       showToast(
@@ -274,32 +294,32 @@ export default function App() {
   }
 
   const handleSaveReview = async (input: ReviewInput) => {
-    await profileApi.saveReview(input)
+    await ProfileService.SaveReview(input)
     await refreshAll()
   }
 
   const handleUpdateMetadata = async (input: UpdateMetadataInput) => {
-    await libraryApi.updateMetadata(input)
+    await LibraryService.UpdateMetadata(input)
     await refreshAll()
     showToast('Book metadata updated')
   }
 
   const handleSaveSetting = async (key: string, value: string) => {
     setSettings((prev) => ({ ...prev, [key]: value }))
-    await settingsApi.set(key, value)
+    await SettingsService.Set(key, value)
   }
 
   const handleUpdateAppearance = async (next: AppearancePrefs) => {
     const patch = appearanceToSettings(next)
     // Apply optimistically so color pickers and toggles feel instantaneous.
     setSettings((prev) => ({ ...prev, ...patch }))
-    await settingsApi.setMany(patch)
+    await SettingsService.SetMany(patch)
   }
 
   const handleUploadBrandIcon = async () => {
     try {
-      const updated = await settingsApi.pickAndSetBrandIcon()
-      setSettings(updated)
+      const updated = await SettingsService.PickAndSetBrandIcon()
+      setSettings(toStringMap(updated))
       showToast('Top-left icon updated')
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to update icon', 'error')
@@ -307,18 +327,18 @@ export default function App() {
   }
 
   const handleClearBrandIcon = async () => {
-    const updated = await settingsApi.clearBrandIcon('book')
-    setSettings(updated)
+    const updated = await SettingsService.ClearBrandIcon('book')
+    setSettings(toStringMap(updated))
     showToast('Reverted to built-in icon')
   }
 
   const handleToggleCollection = async (itemId: string, colId: string) => {
-    await libraryApi.toggleItemCollection(itemId, colId)
+    await LibraryService.ToggleItemCollection(itemId, colId)
     await refreshAll()
   }
 
   const handleCreateCollection = async (name: string, desc = '') => {
-    const created = await libraryApi.createCollection(name, desc)
+    const created = await LibraryService.CreateCollection(name, desc)
     await refreshAll()
     showToast(`Created bookshelf "${name}"`)
     return created
@@ -326,7 +346,7 @@ export default function App() {
 
   const handleRescanAll = async () => {
     try {
-      const res = await libraryApi.scanAllWatchedFolders()
+      const res = await LibraryService.ScanAllWatchedFolders()
       await refreshAll()
       showToast(
         `Scan complete: ${res.added} added, ${res.skipped} unchanged${
@@ -397,7 +417,7 @@ export default function App() {
               await handleCreateCollection(name, desc)
             }}
             onDelete={async (id) => {
-              await libraryApi.deleteCollection(id)
+              await LibraryService.DeleteCollection(id)
               if (selectedCollectionId === id) setSelectedCollectionId('')
               await refreshAll()
             }}
@@ -416,14 +436,14 @@ export default function App() {
             onSaveReview={handleSaveReview}
             onUpdateMetadata={handleUpdateMetadata}
             onPickCover={async () => {
-              await libraryApi.pickAndSetCover(selectedItem.id)
+              await LibraryService.PickAndSetCover(selectedItem.id)
               await refreshAll()
               showToast('Cover image updated')
             }}
             onToggleCollection={handleToggleCollection}
             onCreateCollection={handleCreateCollection}
             onDelete={async (item, deleteManagedFile) => {
-              await libraryApi.deleteItem(item.id, deleteManagedFile)
+              await LibraryService.DeleteItem(item.id, deleteManagedFile)
               await refreshAll()
               showToast(`Removed "${item.title}"`)
               setView(prevView)
@@ -435,20 +455,20 @@ export default function App() {
             stats={stats}
             items={items}
             onUpdateProfile={async (name, bio) => {
-              const updated = await profileApi.updateProfile(name, bio)
+              const updated = await ProfileService.UpdateProfile(name, bio)
               setProfile(updated)
             }}
             onPickAvatar={async () => {
-              const updated = await profileApi.pickAndSetAvatar()
+              const updated = await ProfileService.PickAndSetAvatar()
               setProfile(updated)
             }}
             onClearAvatar={async () => {
-              const updated = await profileApi.clearAvatar()
+              const updated = await ProfileService.ClearAvatar()
               setProfile(updated)
             }}
-            onExportBackup={() => profileApi.exportBackupWithDialog()}
+            onExportBackup={() => ProfileService.ExportBackupWithDialog()}
             onImportBackup={async () => {
-              const count = await profileApi.importBackupWithDialog()
+              const count = await ProfileService.ImportBackupWithDialog()
               await refreshAll()
               return count
             }}
@@ -464,14 +484,14 @@ export default function App() {
             onUploadBrandIcon={handleUploadBrandIcon}
             onClearBrandIcon={handleClearBrandIcon}
             onAddWatchedFolder={async () => {
-              const res = await libraryApi.pickAndAddWatchedFolder()
+              const res = await LibraryService.PickAndAddWatchedFolder()
               await refreshAll()
               if (res.added > 0 || res.skipped > 0) {
                 showToast(`Folder scanned: ${res.added} added, ${res.skipped} existing`)
               }
             }}
             onRemoveWatchedFolder={async (id) => {
-              await libraryApi.removeWatchedFolder(id)
+              await LibraryService.RemoveWatchedFolder(id)
               await refreshAll()
             }}
             onRescanAll={async () => {
@@ -499,12 +519,12 @@ export default function App() {
         defaultCopyToManaged={settings.default_import_mode === 'managed'}
         onClose={() => setImportOpen(false)}
         onPickFiles={async (copyToManaged) => {
-          const res = await libraryApi.pickAndImportFiles(copyToManaged)
+          const res = await LibraryService.PickAndImportFiles(copyToManaged)
           await refreshAll()
           return res
         }}
         onAddWatchedFolder={async () => {
-          const res = await libraryApi.pickAndAddWatchedFolder()
+          const res = await LibraryService.PickAndAddWatchedFolder()
           await refreshAll()
           return res
         }}
@@ -528,8 +548,8 @@ export default function App() {
           prefs={readerPrefs}
           onUpdatePrefs={(next) => void updateReaderPrefs(next)}
           onSaveProgress={(loc, pct, pageCount) => {
-            void libraryApi
-              .saveReaderProgress(readingItem.id, loc, pct, pageCount ?? 0)
+            void LibraryService
+              .SaveReaderProgress(readingItem.id, loc, pct, pageCount ?? 0)
               .then(() => {
                 setItems((prev) =>
                   prev.map((x) =>
@@ -546,8 +566,8 @@ export default function App() {
               })
           }}
           onBackfillCover={(dataUrl, ext) => {
-            void libraryApi
-              .saveCoverBase64(readingItem.id, dataUrl, ext)
+            void LibraryService
+              .SaveCoverBase64(readingItem.id, dataUrl, ext)
               .then((updated) => {
                 setItems((prev) =>
                   prev.map((x) => (x.id === updated.id ? updated : x)),

@@ -17,8 +17,8 @@ import {
   formatBadgeClass,
   formatBytes,
   formatRelativeDate,
+  getStatusMeta,
   placeholderGradient,
-  STATUS_META,
 } from '../lib/format'
 import {
   BUILTIN_FORMATS,
@@ -64,7 +64,7 @@ export function ItemDetailView({
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const canReadBuiltin = BUILTIN_FORMATS.has(item.format.toLowerCase())
-  const statusInfo = STATUS_META[item.status]
+  const statusInfo = getStatusMeta(item.status)
   const isResume = item.progressPct > 0 && item.progressPct < 100
 
   return (

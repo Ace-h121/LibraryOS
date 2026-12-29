@@ -1,6 +1,6 @@
+import { System } from '@wailsio/runtime'
 import { Copy, FilePlus2, FolderPlus, Link2, Loader2, RefreshCw, X } from 'lucide-react'
 import { useState } from 'react'
-import { isAndroidPlatform } from '../lib/api'
 import type { ImportResult } from '../types/models'
 
 interface ImportModalProps {
@@ -26,7 +26,7 @@ export function ImportModal({
   onAddWatchedFolder,
   onScanAll,
 }: ImportModalProps) {
-  const android = isAndroidPlatform()
+  const android = System.IsAndroid()
   const [copyToManaged, setCopyToManaged] = useState(android ? true : defaultCopyToManaged)
   const [busy, setBusy] = useState<string | null>(null)
   const [summary, setSummary] = useState<ImportResult | null>(null)

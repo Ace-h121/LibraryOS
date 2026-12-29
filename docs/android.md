@@ -37,10 +37,9 @@ flowchart LR
 ### Runtime Bridge & Platform Detection
 - **[frontend/src/main.tsx](../frontend/src/main.tsx)**
   Standard React entrypoint (no dynamic `/wails/runtime.js` import needed now that `@wailsio/runtime` is bundled directly by Vite).
-- **[frontend/src/lib/api.ts](../frontend/src/lib/api.ts)**
-  - Imports official generated bindings from `frontend/bindings/` and `Application`/`Events`/`Window` from `@wailsio/runtime` — automatically uses Android's `window.wails.invokeAsync` JNI transport without overwriting the host object.
-  - Exported `isAndroidPlatform()` (checks `typeof window.wails?.invokeAsync === 'function'`).
-  - Declared `window.__libraryosHandleBack` for native Back button routing.
+- **[frontend/src/types/models.ts](../frontend/src/types/models.ts)** & callers (`App.tsx`, `ImportModal.tsx`, `QuickMenu.tsx`)
+  - Calls official generated bindings from `frontend/bindings/` directly and uses `@wailsio/runtime` (`Application`, `Events`, `System.IsAndroid()`, `Window`) — zero wrapper `api.ts` layer and zero custom `window.wails` sniffing.
+  - `window.__libraryosHandleBack` on `App.tsx` handles native Android Back button routing.
 
 ### Mobile Layout, Safe Areas & Touch Controls
 - **[frontend/index.html](../frontend/index.html)** — added `viewport-fit=cover` to the viewport meta tag.
@@ -75,7 +74,7 @@ Scaffolded from Wails `v3.2.0`'s `internal/commands/build_assets/android` templa
 | [strings.xml](../building/android/app/src/main/res/values/strings.xml) | Set `app_name` to `LibraryOS`. | Displays the real app name in Android's launcher and recents. |
 | [colors.xml](../building/android/app/src/main/res/values/colors.xml) | Set SteamOS Classic colors (`#0E141B`, `#66C0F4`, `#1A9FFF`). | Matches status bar, navigation bar, and startup window background to the dark UI. |
 | `app/src/main/res/mipmap-*/ic_launcher*.png` | Replaced template icons with resized versions (`48`, `72`, `96`, `144`, `192` px) of [winres/icon.png](../winres/icon.png). | Consistent app icon across Android and Windows. |
-| [MainActivity.java](../building/android/app/src/main/java/com/wails/app/MainActivity.java) | 1. In `shouldInterceptRequest`, serve `.js`/`.mjs` under `/wails/` with `Content-Type: application/javascript` (skipping the `{"ok":false` JSON error check).<br>2. In `onBackPressed()`, call `window.__libraryosHandleBack()` before falling back to `webView.goBack()` / exit. | 1. Android WebView blocks ES `import('/wails/runtime.js')` when served with Wails's hardcoded `application/json` header.<br>2. Prevents Back from immediately killing the app while reading or browsing. |
+| [MainActivity.java](../building/android/app/src/main/java/com/wails/app/MainActivity.java) | 1. In `shouldInterceptRequest`, serve `.js`/`.mjs` under `/wails/` with `Content-Type: application/javascript` (skipping the `{"ok":false` JSON error check).<br>2. In `onBackPressed()`, call `window.__libraryosHandleBack()` before falling back to `webView.goBack()` / exit. | 1. Android WebView refuses to execute any ES module under `/wails/` when served with Wails's hardcoded `application/json` header.<br>2. Prevents Back from immediately killing the app while reading or browsing. |
 | [WailsPathHandler.java](../building/android/app/src/main/java/com/wails/app/WailsPathHandler.java) | Added explicit `application/json` MIME for `/local/comic/{id}/pages`, magic-byte sniffing (`JPEG`, `PNG`, `GIF`, `WebP`, `BMP`, `AVIF`, `SVG`) for extensionless image routes, and `Cache-Control: public, max-age=86400` on covers/comic pages. | Wails's `getAssetMimeType()` only checks file extensions; LibraryOS's `/local/*` endpoints use SQLite IDs without extensions. |
 
 ---

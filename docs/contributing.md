@@ -14,11 +14,11 @@
 1. Add an exported method on the relevant service struct (`library.Service`, `profile.Service`, or `settings.Service`).
    - Return JSON-serializable structs and `error`.
    - Use `internal/db/models.go` for any shared types.
-2. Add the matching TypeScript type (if new) in [frontend/src/types/models.ts](../frontend/src/types/models.ts).
-3. Add a wrapper method in [frontend/src/lib/api.ts](../frontend/src/lib/api.ts) matching the exact Go method name:
-   ```ts
-   myNewMethod: (arg: string) => call<MyResult>(LIB_SVC, 'MyNewMethod', arg),
+2. Regenerate the official Wails TypeScript bindings and models:
+   ```bash
+   wails3 generate bindings -ts -clean=true -d frontend/bindings
    ```
+3. Re-export any new Go model from [frontend/src/types/models.ts](../frontend/src/types/models.ts) if components need it, and call the generated service function directly from `frontend/bindings/libraryos/internal/<pkg>/service.js`.
 4. Add a unit test in `internal/<pkg>/*_test.go` using `t.TempDir()` + `paths.Resolve(tmp)`.
 
 ---

@@ -12,7 +12,7 @@ export function formatBytes(bytes: number): string {
 }
 
 /** Human-friendly relative timestamp ("Today", "3 days ago", or short date). */
-export function formatRelativeDate(iso?: string): string {
+export function formatRelativeDate(iso?: string | null): string {
   if (!iso) return 'Never'
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return 'Unknown'
@@ -57,6 +57,14 @@ export const STATUS_META: Record<
     label: 'Dropped',
     className: 'bg-rose-500/20 text-rose-300 border-rose-400/40',
   },
+}
+
+export function toReadingStatus(status: string): ReadingStatus {
+  return status in STATUS_META ? (status as ReadingStatus) : 'unstarted'
+}
+
+export function getStatusMeta(status: string): { label: string; className: string } {
+  return STATUS_META[toReadingStatus(status)]
 }
 
 /** Distinct color accents per book format badge so shelves scan effortlessly. */

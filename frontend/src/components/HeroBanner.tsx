@@ -2,8 +2,8 @@ import { BookOpen, ExternalLink, Info } from 'lucide-react'
 import {
   formatBadgeClass,
   formatRelativeDate,
+  getStatusMeta,
   placeholderGradient,
-  STATUS_META,
 } from '../lib/format'
 import { BUILTIN_FORMATS, type Collection, type Item } from '../types/models'
 import { AddToBookshelfButton } from './AddToBookshelfButton'
@@ -32,7 +32,7 @@ export function HeroBanner({
   onCreateCollection,
 }: HeroBannerProps) {
   const canReadBuiltin = BUILTIN_FORMATS.has(item.format.toLowerCase())
-  const statusInfo = STATUS_META[item.status]
+  const statusInfo = getStatusMeta(item.status)
   const isResume = item.progressPct > 0 && item.progressPct < 100
 
   return (

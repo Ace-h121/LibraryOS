@@ -93,7 +93,7 @@ All backend code lives in small, single-purpose Go packages. None of the `intern
 ### `main.go` — App Wiring & Entry Point
 | Function | Location | What it does |
 | :--- | :--- | :--- |
-| `main()` | `main.go` | Resolves data dirs, opens SQLite, constructs `MediaHandler` and the three Wails-bound services (`settings`, `library`, `profile`), enables `BundledAssetFileServer` (serves `frontend/dist` **and** `/wails/runtime.js`), creates the dark window, and handles `WindowFilesDropped`. |
+| `main()` | `main.go` | Resolves data dirs, opens SQLite, constructs `MediaHandler` and the three Wails-bound services (`settings`, `library`, `profile`), enables `BundledAssetFileServer` (serving `frontend/dist`), creates the dark window, and handles `WindowFilesDropped`. |
 | `pickSingleFile(...)` | `main.go` | Shared helper wrapping `app.Dialog.OpenFile()` for single-file pickers (brand icon, book cover, avatar, backup import). |
 
 ### `internal/paths` — Cross-OS Data Directories
@@ -224,7 +224,7 @@ flowchart TD
 
 | If you want to change… | Open this file |
 | :--- | :--- |
-| How frontend calls Go functions | `frontend/src/lib/api.ts` (`libraryApi`, `profileApi`, `settingsApi`, `windowApi`) |
+| How frontend calls Go functions | Generated `frontend/bindings/libraryos/internal/*/service.js` + `@wailsio/runtime` (see `lib/window.ts` for fullscreen) |
 | TypeScript structs matching Go models | `frontend/src/types/models.ts` |
 | Color presets, card sizes, corner radius, default brand name | `frontend/src/lib/theme.ts` |
 | Global CSS tokens, focus rings, card hover glow, scrollbars | `frontend/src/index.css` |

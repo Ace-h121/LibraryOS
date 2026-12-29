@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@wailsio/runtime':
+        specifier: 3.2.0
+        version: 3.2.0
       dompurify:
         specifier: ^3.2.4
         version: 3.5.2
@@ -661,6 +664,9 @@ packages:
     engines: {node: ^14.18.0 || >=16.0.0}
     peerDependencies:
       vite: ^4.2.0 || ^5.0.0 || ^6.0.0 || ^7.0.0
+
+  '@wailsio/runtime@3.2.0':
+    resolution: {integrity: sha512-13shM2DTd25Bpdd2eYyipB/LaZirAboOc6fx2fUl0c8F4n0pVHvUplwyH9k7xLjxBsEhlaMh9RHnUKMR0H6IrA==}
 
   baseline-browser-mapping@2.11.46:
     resolution: {integrity: sha512-Jk24mGVzPSBapc3c6BQYCfVl0utM/TSF2m45rv7N751py9N6Xyfu+gDyAXEUxxREstjLmpCgHq4ucYuQaP9BQQ==}
@@ -1424,6 +1430,8 @@ snapshots:
       vite: 6.4.6(jiti@2.7.0)(lightningcss@1.33.0)
     transitivePeerDependencies:
       - supports-color
+
+  '@wailsio/runtime@3.2.0': {}
 
   baseline-browser-mapping@2.11.46: {}
 

@@ -1,15 +1,19 @@
-// Thin typed wrapper over Wails v3's runtime RPC bridge (`window.wails.Call.ByName`).
+// Typed wrapper over the official Wails v3 generated bindings (`frontend/bindings/`)
+// and `@wailsio/runtime`.
 //
-// How this works:
-// 1. In `main.go`, we register three Go services via `application.NewService(...)`:
-//    - libraryos/internal/library.Service
-//    - libraryos/internal/profile.Service
-//    - libraryos/internal/settings.Service
-// 2. Wails v3 serves `/wails/runtime.js`, which attaches `window.wails.Call` and
-//    `window.wails.Events` to the window at runtime.
-// 3. All book file bytes and cover art are streamed separately over `/local/book/{id}`,
-//    `/local/cover/{id}`, and `/local/avatar` so large PDFs/EPUBs never go through JSON IPC.
+// After changing exported methods or structs on any Go service, regenerate bindings:
+//   wails3 generate bindings -ts -clean=true -d frontend/bindings
+//
+// Note: Book file bytes, comic pages, covers, avatars, and brand icons are streamed
+// separately over `/local/*` HTTP routes so large binary files never cross JSON IPC.
 
+import { Application, Events, Window } from '@wailsio/runtime'
+import { ItemQuery as GeneratedItemQuery } from '../../bindings/libraryos/internal/db/models.js'
+import { UpdateMetadataInput as GeneratedUpdateMetadataInput } from '../../bindings/libraryos/internal/library/models.js'
+import * as LibraryBindings from '../../bindings/libraryos/internal/library/service.js'
+import { ReviewInput as GeneratedReviewInput } from '../../bindings/libraryos/internal/profile/models.js'
+import * as ProfileBindings from '../../bindings/libraryos/internal/profile/service.js'
+import * as SettingsBindings from '../../bindings/libraryos/internal/settings/service.js'
 import type {
   Collection,
   ImportResult,
@@ -22,55 +26,16 @@ import type {
   WatchedFolder,
 } from '../types/models'
 
-interface WailsRuntime {
-  Call: {
-    ByName: <T = unknown>(methodName: string, ...args: unknown[]) => Promise<T>
-  }
-  Events: {
-    On: (eventName: string, callback: (ev: { data: unknown }) => void) => () => void
-  }
-  Window?: {
-    ToggleFullscreen: () => Promise<void>
-    Fullscreen?: () => Promise<void>
-    UnFullscreen?: () => Promise<void>
-    IsFullscreen: () => Promise<boolean>
-  }
-  Application?: {
-    Quit: () => Promise<void>
-  }
-  // Present on Android's Java @JavascriptInterface host object (`WailsJSBridge`).
-  invokeAsync?: (callbackID: string, payload: string) => void
-}
-
 declare global {
   interface Window {
-    wails?: WailsRuntime
-    __libraryosWails?: WailsRuntime
     __libraryosHandleBack?: () => boolean
   }
 }
 
 /** Returns true when running inside Wails v3's Android WebView host. */
 export function isAndroidPlatform(): boolean {
-  return typeof window !== 'undefined' && typeof window.wails?.invokeAsync === 'function'
-}
-
-const LIB_SVC = 'libraryos/internal/library.Service'
-const PROFILE_SVC = 'libraryos/internal/profile.Service'
-const SETTINGS_SVC = 'libraryos/internal/settings.Service'
-
-function getRuntime(): WailsRuntime | undefined {
-  return window.__libraryosWails ?? window.wails
-}
-
-function call<T>(service: string, method: string, ...args: unknown[]): Promise<T> {
-  const rt = getRuntime()
-  if (!rt?.Call?.ByName) {
-    return Promise.reject(
-      new Error(`Wails runtime unavailable while calling ${service}.${method}`),
-    )
-  }
-  return rt.Call.ByName<T>(`${service}.${method}`, ...args)
+  const w = window as unknown as { wails?: { invokeAsync?: unknown } }
+  return typeof window !== 'undefined' && typeof w.wails?.invokeAsync === 'function'
 }
 
 /**
@@ -81,13 +46,18 @@ export function onWailsEvent<T = unknown>(
   eventName: string,
   handler: (data: T) => void,
 ): () => void {
-  const rt = getRuntime()
-  if (!rt?.Events?.On) {
-    return () => {}
-  }
-  return rt.Events.On(eventName, (ev) => {
+  return Events.On(eventName, (ev) => {
     handler(ev.data as T)
   })
+}
+
+function normalizeMap(raw: { [key: string]: string | undefined } | null | undefined): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (!raw) return out
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v === 'string') out[k] = v
+  }
+  return out
 }
 
 // ---------------------------------------------------------------------------
@@ -95,48 +65,57 @@ export function onWailsEvent<T = unknown>(
 // ---------------------------------------------------------------------------
 
 export const libraryApi = {
-  listItems: (query: ItemQuery = {}) => call<Item[]>(LIB_SVC, 'ListItems', query),
-  getItem: (id: string) => call<Item>(LIB_SVC, 'GetItem', id),
+  listItems: (query: ItemQuery = {}) =>
+    LibraryBindings.ListItems(new GeneratedItemQuery(query)) as Promise<Item[]>,
+  getItem: (id: string) => LibraryBindings.GetItem(id) as Promise<Item>,
   pickAndImportFiles: (copyToManaged: boolean) =>
-    call<ImportResult>(LIB_SVC, 'PickAndImportFiles', copyToManaged),
+    LibraryBindings.PickAndImportFiles(copyToManaged) as Promise<ImportResult>,
   importFiles: (filePaths: string[], copyToManaged: boolean) =>
-    call<ImportResult>(LIB_SVC, 'ImportFiles', filePaths, copyToManaged),
+    LibraryBindings.ImportFiles(filePaths, copyToManaged) as Promise<ImportResult>,
   pickAndAddWatchedFolder: () =>
-    call<ImportResult>(LIB_SVC, 'PickAndAddWatchedFolder'),
+    LibraryBindings.PickAndAddWatchedFolder() as Promise<ImportResult>,
   addWatchedFolder: (folderPath: string) =>
-    call<ImportResult>(LIB_SVC, 'AddWatchedFolder', folderPath),
-  listWatchedFolders: () => call<WatchedFolder[]>(LIB_SVC, 'ListWatchedFolders'),
+    LibraryBindings.AddWatchedFolder(folderPath) as Promise<ImportResult>,
+  listWatchedFolders: () =>
+    LibraryBindings.ListWatchedFolders() as Promise<WatchedFolder[]>,
   removeWatchedFolder: (id: number) =>
-    call<void>(LIB_SVC, 'RemoveWatchedFolder', id),
+    LibraryBindings.RemoveWatchedFolder(id) as Promise<void>,
   scanAllWatchedFolders: () =>
-    call<ImportResult>(LIB_SVC, 'ScanAllWatchedFolders'),
+    LibraryBindings.ScanAllWatchedFolders() as Promise<ImportResult>,
   updateMetadata: (input: UpdateMetadataInput) =>
-    call<Item>(LIB_SVC, 'UpdateMetadata', input),
+    LibraryBindings.UpdateMetadata(
+      new GeneratedUpdateMetadataInput(input),
+    ) as Promise<Item>,
   saveCoverBase64: (itemId: string, base64Data: string, ext: string) =>
-    call<Item>(LIB_SVC, 'SaveCoverBase64', itemId, base64Data, ext),
-  pickAndSetCover: (itemId: string) => call<Item>(LIB_SVC, 'PickAndSetCover', itemId),
+    LibraryBindings.SaveCoverBase64(itemId, base64Data, ext) as Promise<Item>,
+  pickAndSetCover: (itemId: string) =>
+    LibraryBindings.PickAndSetCover(itemId) as Promise<Item>,
   deleteItem: (id: string, deleteManagedFile: boolean) =>
-    call<void>(LIB_SVC, 'DeleteItem', id, deleteManagedFile),
-  markOpened: (id: string) => call<Item>(LIB_SVC, 'MarkOpened', id),
-  openExternally: (id: string) => call<void>(LIB_SVC, 'OpenExternally', id),
+    LibraryBindings.DeleteItem(id, deleteManagedFile) as Promise<void>,
+  markOpened: (id: string) => LibraryBindings.MarkOpened(id) as Promise<Item>,
+  openExternally: (id: string) =>
+    LibraryBindings.OpenExternally(id) as Promise<void>,
   saveReaderProgress: (
     id: string,
     location: string,
     pct: number,
     pageCount = 0,
-  ) => call<void>(LIB_SVC, 'SaveReaderProgress', id, location, pct, pageCount),
+  ) =>
+    LibraryBindings.SaveReaderProgress(id, location, pct, pageCount) as Promise<void>,
 
   // Collections
-  listCollections: () => call<Collection[]>(LIB_SVC, 'ListCollections'),
+  listCollections: () =>
+    LibraryBindings.ListCollections() as Promise<Collection[]>,
   createCollection: (name: string, description = '') =>
-    call<Collection>(LIB_SVC, 'CreateCollection', name, description),
+    LibraryBindings.CreateCollection(name, description) as Promise<Collection>,
   updateCollection: (id: string, name: string, description: string) =>
-    call<void>(LIB_SVC, 'UpdateCollection', id, name, description),
-  deleteCollection: (id: string) => call<void>(LIB_SVC, 'DeleteCollection', id),
+    LibraryBindings.UpdateCollection(id, name, description) as Promise<void>,
+  deleteCollection: (id: string) =>
+    LibraryBindings.DeleteCollection(id) as Promise<void>,
   setItemCollections: (itemId: string, collectionIds: string[]) =>
-    call<void>(LIB_SVC, 'SetItemCollections', itemId, collectionIds),
+    LibraryBindings.SetItemCollections(itemId, collectionIds) as Promise<void>,
   toggleItemCollection: (itemId: string, collectionId: string) =>
-    call<boolean>(LIB_SVC, 'ToggleItemCollection', itemId, collectionId),
+    LibraryBindings.ToggleItemCollection(itemId, collectionId) as Promise<boolean>,
 }
 
 // ---------------------------------------------------------------------------
@@ -144,17 +123,19 @@ export const libraryApi = {
 // ---------------------------------------------------------------------------
 
 export const profileApi = {
-  getProfile: () => call<Profile>(PROFILE_SVC, 'GetProfile'),
+  getProfile: () => ProfileBindings.GetProfile() as Promise<Profile>,
   updateProfile: (displayName: string, bio: string) =>
-    call<Profile>(PROFILE_SVC, 'UpdateProfile', displayName, bio),
-  pickAndSetAvatar: () => call<Profile>(PROFILE_SVC, 'PickAndSetAvatar'),
-  clearAvatar: () => call<Profile>(PROFILE_SVC, 'ClearAvatar'),
-  saveReview: (input: ReviewInput) => call<void>(PROFILE_SVC, 'SaveReview', input),
-  getStats: () => call<ReadingStats>(PROFILE_SVC, 'GetStats'),
+    ProfileBindings.UpdateProfile(displayName, bio) as Promise<Profile>,
+  pickAndSetAvatar: () =>
+    ProfileBindings.PickAndSetAvatar() as Promise<Profile>,
+  clearAvatar: () => ProfileBindings.ClearAvatar() as Promise<Profile>,
+  saveReview: (input: ReviewInput) =>
+    ProfileBindings.SaveReview(new GeneratedReviewInput(input)) as Promise<void>,
+  getStats: () => ProfileBindings.GetStats() as Promise<ReadingStats>,
   exportBackupWithDialog: () =>
-    call<string>(PROFILE_SVC, 'ExportBackupWithDialog'),
+    ProfileBindings.ExportBackupWithDialog() as Promise<string>,
   importBackupWithDialog: () =>
-    call<number>(PROFILE_SVC, 'ImportBackupWithDialog'),
+    ProfileBindings.ImportBackupWithDialog() as Promise<number>,
 }
 
 // ---------------------------------------------------------------------------
@@ -162,19 +143,20 @@ export const profileApi = {
 // ---------------------------------------------------------------------------
 
 export const settingsApi = {
-  getAll: () => call<Record<string, string>>(SETTINGS_SVC, 'GetAll'),
-  get: (key: string) => call<string>(SETTINGS_SVC, 'Get', key),
-  set: (key: string, value: string) => call<void>(SETTINGS_SVC, 'Set', key, value),
+  getAll: () => SettingsBindings.GetAll().then(normalizeMap),
+  get: (key: string) => SettingsBindings.Get(key) as Promise<string>,
+  set: (key: string, value: string) =>
+    SettingsBindings.Set(key, value) as Promise<void>,
   setMany: (values: Record<string, string>) =>
-    call<void>(SETTINGS_SVC, 'SetMany', values),
+    SettingsBindings.SetMany(values) as Promise<void>,
   pickAndSetBrandIcon: () =>
-    call<Record<string, string>>(SETTINGS_SVC, 'PickAndSetBrandIcon'),
+    SettingsBindings.PickAndSetBrandIcon().then(normalizeMap),
   clearBrandIcon: (fallbackKind: string) =>
-    call<Record<string, string>>(SETTINGS_SVC, 'ClearBrandIcon', fallbackKind),
+    SettingsBindings.ClearBrandIcon(fallbackKind).then(normalizeMap),
 }
 
 // ---------------------------------------------------------------------------
-// Native Window Controls (Wails v3 runtime)
+// Native Window Controls (@wailsio/runtime)
 // ---------------------------------------------------------------------------
 
 export const windowApi = {
@@ -182,11 +164,7 @@ export const windowApi = {
     if (document.fullscreenEnabled) {
       return Boolean(document.fullscreenElement)
     }
-    const rt = getRuntime()
-    if (rt?.Window?.IsFullscreen) {
-      return rt.Window.IsFullscreen()
-    }
-    return false
+    return Window.IsFullscreen()
   },
   toggleFullscreen: async (): Promise<boolean> => {
     // Prefer the standard Fullscreen API: on Linux Wayland + GTK4, Wails v3.2.0's
@@ -200,15 +178,9 @@ export const windowApi = {
       await document.documentElement.requestFullscreen()
       return true
     }
-    const rt = getRuntime()
-    if (rt?.Window?.ToggleFullscreen) {
-      const before = rt.Window.IsFullscreen
-        ? await rt.Window.IsFullscreen()
-        : false
-      await rt.Window.ToggleFullscreen()
-      return !before
-    }
-    return false
+    const before = await Window.IsFullscreen()
+    await Window.ToggleFullscreen()
+    return !before
   },
   /** Subscribe to fullscreen state changes across WebKit/browser and Wails events. */
   onFullscreenChange: (handler: (isFullscreen: boolean) => void): (() => void) => {
@@ -223,11 +195,6 @@ export const windowApi = {
     }
   },
   quitApp: async (): Promise<void> => {
-    const rt = getRuntime()
-    if (rt?.Application?.Quit) {
-      await rt.Application.Quit()
-    } else {
-      window.close()
-    }
+    await Application.Quit()
   },
 }

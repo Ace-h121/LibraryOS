@@ -8,11 +8,11 @@ flowchart LR
         App["App.tsx (State, Shortcuts, Toast, Drag & Drop)"]
         Views["Views (Home, Library, Collections, Detail, Profile, Settings)"]
         Reader["Built-in Reader (foliate-js / pdf.js / marked + DOMPurify)"]
-        API["lib/api.ts (Wails v3 Call.ByName wrapper)"]
+        API["lib/api.ts (@wailsio/runtime + generated frontend/bindings/)"]
     end
 
     subgraph Wails["Wails v3 Host (main.go)"]
-        Asset["BundledAssetFileServer (serves frontend/dist + /wails/runtime.js)"]
+        Asset["BundledAssetFileServer (serves frontend/dist)"]
         MW["internal/server/media.go (/local/book/:id, /local/comic/:id/*, /local/cover/:id, /local/avatar, /local/brand-icon)"]
         Bindings["Service Registry (Library, Profile, Settings)"]
     end
@@ -64,24 +64,20 @@ flowchart LR
 
 ---
 
-## Wails v3 Bridge & Runtime Loading
+## Wails v3 Official Bindings & Runtime
 
-Three things must stay aligned for frontend-to-Go calls to work:
+LibraryOS uses the official Wails v3 workflow:
 
-1. **`main.go` registers services** via `application.NewService(svc)`. Wails generates internal method FQNs of the form:
-   ```
-   <go-module>/<package-path>.<TypeName>.<MethodName>
-   ```
-   Example: `libraryos/internal/library.Service.ListItems`
-2. **`main.go` uses `application.BundledAssetFileServer(assets)`** so `/wails/runtime.js` is served alongside `frontend/dist`.
-3. **`frontend/src/main.tsx` checks `!window.wails?.Call?.ByName`** before importing `/wails/runtime.js` dynamically (with `@vite-ignore` so Vite doesn't fail at build time).
+1. **`main.go` registers services** via `application.NewService(svc)`.
+2. **`wails3 generate bindings -ts -clean=true -d frontend/bindings`** inspects the Go services and outputs typed TypeScript clients + models under `frontend/bindings/`.
+3. **`frontend/src/lib/api.ts` imports `@wailsio/runtime` directly** (`Application`, `Events`, `Window`) and calls the generated functions in `frontend/bindings/` (`$Call.ByID(...)`). Because Vite bundles `@wailsio/runtime`, there is no dynamic `/wails/runtime.js` import or `window.wails` clobbering on Android.
 
 ---
 
 ## Frontend Structure (`frontend/src/`)
 
 - `App.tsx` — Central state container, navigation history, global keyboard shortcuts (`/` search, `Tab` quick menu, `Esc` back/close), OS drag-and-drop toast/refresh, and fullscreen reader mount.
-- `lib/api.ts` — Typed wrappers around `window.wails.Call.ByName` and `window.wails.Events.On`.
+- `lib/api.ts` — Thin typed wrappers over the generated `frontend/bindings/` services and `@wailsio/runtime` (`Events.On`, `Window`, `Application`).
 - `lib/format.ts` — Shared formatting helpers (bytes, relative dates, status chips, format badge colors, placeholder cover gradients).
 - `lib/theme.ts` — Theme presets, color customization CSS variables (`--steam-*`), card density/radius sizing helpers, and custom brand name/icon settings.
 - `components/` — Reusable SteamOS visual primitives (`TopBar`, `BrandIcon`, `HeroBanner`, `BookCarousel`, `BookCard`, `StarRating`, `ReviewEditor`, `ImportModal`, `EditMetaModal`, `QuickMenu` with fullscreen & quit controls, `AppearanceSettings`, `SteamSelect`, `AddToBookshelfButton`, `AddBooksToShelfModal`).

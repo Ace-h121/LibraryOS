@@ -20,10 +20,9 @@ sequenceDiagram
     Go->>Go: paths.Resolve("") creates data dirs
     Go->>DB: db.Open() enables WAL + runs schemaV1
     Go->>Go: Wire MediaHandler + Settings/Library/Profile services
-    Go->>Go: application.New() serves frontend/dist + /wails/runtime.js
+    Go->>Go: application.New() serves frontend/dist
     Go->>WV: Open 1280x800 dark window (#0e141b)
-    WV->>Go: import("/wails/runtime.js")
-    Go-->>WV: Attaches window.wails.Call.ByName & Events
+    WV->>WV: Bundles @wailsio/runtime + generated frontend/bindings/
     WV->>App: Mount React root
     App->>Go: Promise.all([listItems, listCollections, getProfile, getStats, getAll, listWatchedFolders])
     Go-->>App: JSON snapshots
@@ -185,7 +184,7 @@ Think of the frontend as a **single in-memory controller (`App.tsx`)** that fetc
 
 ```mermaid
 flowchart TD
-    Main["main.tsx<br/>loads /wails/runtime.js"] --> App["App.tsx<br/>state controller + keyboard shortcuts + drag/drop + toast"]
+    Main["main.tsx<br/>mounts React (bundles @wailsio/runtime)"] --> App["App.tsx<br/>state controller + keyboard shortcuts + drag/drop + toast"]
     App --> TopBar["TopBar.tsx<br/>BrandIcon, nav tabs, search, Add Books, Quick Menu"]
     App --> Views{"Active view"}
     App --> ImportModal["ImportModal.tsx"]

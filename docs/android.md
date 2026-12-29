@@ -10,12 +10,10 @@ This document lists **every change required** to support Android alongside Linux
 
 ```mermaid
 flowchart LR
-    UI["React/Vite UI\n(frontend/dist)"] --> WV["Android WebView\n(MainActivity.java)"]
-    WV -->|"GET /wails/runtime.js\n(application/javascript)"| Intercept["shouldInterceptRequest"]
+    UI["React/Vite UI\n(frontend/dist + @wailsio/runtime)"] --> WV["Android WebView\n(MainActivity.java)"]
     WV -->|"GET /local/*\n(MIME sniffing + cache)"| Handler["WailsPathHandler.java"]
-    WV -->|"window.wails.invokeAsync"| JNI["WailsJSBridge -> JNI\n(libwails.so)"]
-    Intercept --> Go["Go Backend\n(main_android.go + internal/)"]
-    Handler --> Go
+    WV -->|"window.wails.invokeAsync\n(@wailsio/runtime)"| JNI["WailsJSBridge -> JNI\n(libwails.so)"]
+    Handler --> Go["Go Backend\n(main_android.go + internal/)"]
     JNI --> Go
     Go --> Sandbox["Private App Storage\n<app_files>/LibraryOS/"]
 ```
@@ -38,10 +36,9 @@ flowchart LR
 
 ### Runtime Bridge & Platform Detection
 - **[frontend/src/main.tsx](../frontend/src/main.tsx)**
-  Stores the dynamically imported `/wails/runtime.js` module on `window.__libraryosWails` and skips overwriting `window.wails` when `window.wails?.invokeAsync` is present.
-  *Why:* On Android, `window.wails` is a Java `@JavascriptInterface` host object (`WailsJSBridge`). Spreading `{ ...window.wails, ...mod }` drops its non-enumerable native methods (`invoke`, `invokeAsync`, `log`, `platform`, `isDebug`).
+  Standard React entrypoint (no dynamic `/wails/runtime.js` import needed now that `@wailsio/runtime` is bundled directly by Vite).
 - **[frontend/src/lib/api.ts](../frontend/src/lib/api.ts)**
-  - Added `getRuntime()` (`window.__libraryosWails ?? window.wails`) for all RPC, event, window, and quit calls.
+  - Imports official generated bindings from `frontend/bindings/` and `Application`/`Events`/`Window` from `@wailsio/runtime` — automatically uses Android's `window.wails.invokeAsync` JNI transport without overwriting the host object.
   - Exported `isAndroidPlatform()` (checks `typeof window.wails?.invokeAsync === 'function'`).
   - Declared `window.__libraryosHandleBack` for native Back button routing.
 
@@ -126,7 +123,7 @@ nix-shell building/shell-android.nix --run ./building/build-android.sh
 | :--- | :--- |
 | `Minimum supported Gradle version is 9.1.0` | Use `gradle_9` (already set in `shell-android.nix`) or `./gradlew` (`9.2.1`). |
 | `FileNotFoundException: .../debug-mergeJavaRes/zip-cache/...` | Run `gradle -p building/android clean assembleDebug` to clear stale incremental caches. |
-| `Wails runtime unavailable` inside APK | Verify `MainActivity.java` serves `/wails/runtime.js` as `application/javascript` and `main.tsx` doesn't overwrite `window.wails` when `invokeAsync` exists. |
+| `Wails runtime unavailable` inside APK | Regenerate bindings (`wails3 generate bindings -ts -clean=true -d frontend/bindings`), confirm `@wailsio/runtime@3.2.0` is bundled by Vite, and check `MainActivity.java` serves `.js`/`.mjs` under `/wails/` as `application/javascript`. |
 | `permission denied` editing copied template files | Files copied from Go's module cache start as `0444`; run `chmod -R u+w building/android`. |
 
 ---

@@ -58,6 +58,7 @@ go build -o libraryos .    # libraryos.exe on Windows
 
 | Task | Command |
 | :--- | :--- |
+| Regenerate Wails TS bindings | `wails3 generate bindings -ts -clean=true -d frontend/bindings` |
 | Rebuild frontend bundle | `cd frontend && pnpm run build` |
 | Type-check frontend only | `cd frontend && pnpm exec tsc --noEmit` |
 | Run Go vet & all unit tests | `go vet ./... && go test -v ./internal/...` |
@@ -94,8 +95,8 @@ Deleting `library.db` safely resets the index without touching your in-place boo
 
 ### "Wails runtime unavailable" when clicking anything
 Check two things in the codebase:
-1. [main.go](../main.go) must use **`application.BundledAssetFileServer(assets)`**, not `application.AssetFileServerFS(assets)`. Only `BundledAssetFileServer` serves `/wails/runtime.js`.
-2. [frontend/src/main.tsx](../frontend/src/main.tsx) must check **`!window.wails?.Call?.ByName`** (not just `!window.wails`), because Wails v3's `inline_event_shim.js` pre-creates `window.wails = { Events: ... }` before React boots.
+1. Make sure `@wailsio/runtime@3.2.0` is installed in `frontend/` and regenerate bindings with `wails3 generate bindings -ts -clean=true -d frontend/bindings` after changing any Go service method or struct.
+2. [main.go](../main.go) should use `application.BundledAssetFileServer(assets)` alongside `application.NewService(...)` registrations for each backend service.
 
 ### `pkg-config: executable file not found` on NixOS
 Run Go commands that compile `main.go` inside `nix-shell` so `pkg-config`, GTK4, and WebKitGTK 6.0 are on `PATH` and `PKG_CONFIG_PATH`. Pure-Go unit tests (`go test ./internal/...`) run even outside `nix-shell`.

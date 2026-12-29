@@ -13,6 +13,11 @@ pkgs.mkShell {
     glib
     libsoup_3
     librsvg
+    gst_all_1.gstreamer
+    gst_all_1.gst-plugins-base
+    gst_all_1.gst-plugins-good
+    gst_all_1.gst-plugins-bad
+    gst_all_1.gst-libav
     gsettings-desktop-schemas
     wrapGAppsHook4
   ];

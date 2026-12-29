@@ -67,6 +67,9 @@ var SupportedExtensions = map[string]string{
 	".djvu": "djvu",
 	".rtf":  "rtf",
 	".cbt":  "cbt",
+	".m4b": "m4b",
+	".m4a": "m4a",
+	".mp3": "mp3",
 }
 
 // BuiltinReadableFormats are rendered inside LibraryOS's built-in reader.
@@ -84,6 +87,9 @@ var BuiltinReadableFormats = map[string]bool{
 	"txt":  true,
 	"md":   true,
 	"html": true,
+	"mp3":  true,
+	"m4b":  true,
+	"m4a":  true,
 }
 
 // DetectFormat returns the normalized format string and MIME type for a path.

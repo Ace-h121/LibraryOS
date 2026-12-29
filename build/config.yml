@@ -1,0 +1,42 @@
+# Wails v3 project configuration for LibraryOS.
+# Used by `wails3 dev` (live reload for Go + Vite) and `wails3 task`.
+version: '3'
+
+info:
+  companyName: "LibraryOS"
+  productName: "LibraryOS"
+  productIdentifier: "dev.libraryos.app"
+  description: "Offline-first SteamOS-style digital book library and reader"
+  copyright: "Copyright (c) 2026 LibraryOS"
+  comments: "Offline-first digital book library and reader"
+  version: "0.1.0"
+
+dev_mode:
+  root_path: .
+  log_level: warn
+  debounce: 1000
+  ignore:
+    dir:
+      - .git
+      - node_modules
+      - frontend
+      - dist
+      - bin
+      - building
+      - docs
+      - issues
+    file:
+      - .DS_Store
+      - .gitignore
+      - "*_test.go"
+    watched_extension:
+      - "*.go"
+    git_ignore: true
+  executes:
+    - cmd: wails3 task build DEV=true
+      type: blocking
+    - cmd: wails3 task dev:frontend
+      type: background
+    - cmd: wails3 task run
+      type: primary
+      exit_policy: shutdown

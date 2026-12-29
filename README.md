@@ -26,30 +26,30 @@ An offline-first, cross-platform (Linux, macOS, Windows) digital book library an
 
 ```bash
 nix-shell
-go install github.com/wailsapp/wails/v3/cmd/wails3@latest # first time only
-cd frontend && pnpm install && pnpm run build && cd ..
-wails3 build
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0 # first time only
+wails3 dev                                               # live reload (Go + Vite)
 ```
 
 ### Linux (Portable Binary via Docker / Podman)
 
 ```bash
-./building/build-linux-docker.sh          # Ubuntu 24.04 (GTK4 + WebKitGTK 6.0)
-./building/build-linux-docker.sh --gtk3   # Ubuntu 22.04 (GTK3 + WebKit2GTK 4.1)
+wails3 task linux:docker                   # Ubuntu 24.04 (GTK4 + WebKitGTK 6.0)
+wails3 task linux:docker GTK_VARIANT=gtk3  # Ubuntu 22.04 (GTK3 + WebKit2GTK 4.1)
 ```
 
 ### Linux (Native on Debian/Ubuntu/Fedora/Arch)
 
 ```bash
 ./building/install-linux-deps.sh          # Installs GTK4/WebKitGTK 6.0, Node.js 22.13+, and pnpm
-./building/build-linux.sh
+wails3 build
 ```
 
-### Cross-Build Windows via Docker / Podman
+### Cross-Build Windows
 
 ```bash
-./building/build-windows-docker.sh          # dist/libraryos.exe (amd64)
-./building/build-windows-docker.sh --arm64  # dist/libraryos-arm64.exe (arm64)
+wails3 task windows:cross                 # dist/libraryos.exe (amd64, pure Go)
+wails3 task windows:cross ARCH=arm64      # dist/libraryos-arm64.exe (arm64)
+wails3 task windows:docker                # same, inside Docker/Podman
 ```
 
 Windows builds automatically embed the app icon, version info, and `asInvoker` manifest from `rsrc_windows_*.syso` (source config in `winres/`). See [Building Full Binaries](docs/building.md) for regeneration and code-signing notes.

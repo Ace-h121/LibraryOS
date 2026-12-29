@@ -3,11 +3,11 @@
 # glibc/GTK/WebKitGTK instead of host libraries (e.g. /nix/store on NixOS), or a
 # pure-Go Windows executable without requiring a C cross-compiler.
 #
-# Usage (via wrapper scripts):
-#   ./building/build-linux-docker.sh              # Ubuntu 24.04 (GTK4 + WebKitGTK 6.0)
-#   ./building/build-linux-docker.sh --gtk3       # Ubuntu 22.04 (GTK3 + WebKit2GTK 4.1)
-#   ./building/build-windows-docker.sh            # Windows amd64 (dist/libraryos.exe)
-#   ./building/build-windows-docker.sh --arm64    # Windows arm64 (dist/libraryos-arm64.exe)
+# Usage (via Wails v3 Taskfile):
+#   wails3 task linux:docker                   # Ubuntu 24.04 (GTK4 + WebKitGTK 6.0)
+#   wails3 task linux:docker GTK_VARIANT=gtk3  # Ubuntu 22.04 (GTK3 + WebKit2GTK 4.1)
+#   wails3 task windows:docker                 # Windows amd64 (dist/libraryos.exe)
+#   wails3 task windows:docker ARCH=arm64      # Windows arm64 (dist/libraryos-arm64.exe)
 
 ARG BASE_IMAGE=ubuntu:24.04
 ARG GTK_VARIANT=gtk4
@@ -72,7 +72,7 @@ COPY --from=frontend /src/frontend/dist ./frontend/dist
 
 RUN TAGS="production" && \
     if [ "${GTK_VARIANT}" = "gtk3" ]; then TAGS="production gtk3"; fi && \
-    CGO_ENABLED=1 go build -tags "${TAGS}" -ldflags="-s -w" -o /out/libraryos .
+    CGO_ENABLED=1 go build -tags "${TAGS}" -trimpath -buildvcs=false -ldflags="-s -w" -o /out/libraryos .
 
 # ---------------------------------------------------------------------------
 # Stage 3: Export only the final Linux binary (`--target export`).
@@ -102,7 +102,7 @@ RUN OUT="libraryos.exe" && \
     if [ "${WINDOWS_ARCH}" = "arm64" ]; then OUT="libraryos-arm64.exe"; fi && \
     mkdir -p /out && \
     GOOS=windows GOARCH="${WINDOWS_ARCH}" CGO_ENABLED=0 \
-      go build -tags production -ldflags="-H windowsgui -s -w" -o "/out/${OUT}" .
+      go build -tags production -trimpath -buildvcs=false -ldflags="-H windowsgui -s -w" -o "/out/${OUT}" .
 
 # ---------------------------------------------------------------------------
 # Stage 5: Export only the final Windows executable (`--target export-windows`).

@@ -76,8 +76,15 @@ if [[ ! -d "${TOOLCHAIN}/bin" ]]; then
   exit 1
 fi
 
-# 1. Build the embedded React/Vite bundle.
+# 1. Regenerate Wails v3 TS bindings & build the embedded React/Vite bundle.
 if [[ "${SKIP_FRONTEND}" -eq 0 ]]; then
+  WAILS_BIN="$(command -v wails3 || ([[ -x "${HOME}/go/bin/wails3" ]] && echo "${HOME}/go/bin/wails3") || true)"
+  if [[ -n "${WAILS_BIN}" ]]; then
+    echo "==> Generating Wails v3 TypeScript bindings..."
+    "${WAILS_BIN}" generate bindings -ts -clean=true -d frontend/bindings
+  else
+    echo "Warning: wails3 CLI not found; reusing committed frontend/bindings/." >&2
+  fi
   echo "==> Building frontend bundle..."
   (
     cd frontend

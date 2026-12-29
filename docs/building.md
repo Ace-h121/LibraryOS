@@ -7,43 +7,49 @@ LibraryOS compiles to a **single self-contained offline binary** with the React 
 
 ---
 
-## Quick Build Scripts (`building/`)
+## Official Wails v3 Task Commands (`Taskfile.yml`)
 
-Ready-to-run scripts live in [`building/`](../building/) (all accept `--skip-frontend` / `-SkipFrontend` if `frontend/dist` is already built):
+All builds are defined once in [Taskfile.yml](../Taskfile.yml) (with [build/config.yml](../build/config.yml)). Install the CLI once with `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0`:
 
-| Script | Target | Notes |
+| Command | Target | Notes |
 | :--- | :--- | :--- |
-| [install-linux-deps.sh](../building/install-linux-deps.sh) | Linux deps (Ubuntu/Debian, Fedora, Arch) | Auto-detects distro; supports `--runtime`, `--gtk3`, `--dry-run` |
-| [build-linux.sh](../building/build-linux.sh) | Linux (`dist/libraryos`) | Auto-enters `nix-shell` on NixOS; supports `--gtk3` fallback |
-| [build-linux-docker.sh](../building/build-linux-docker.sh) | Linux via Docker/Podman (`dist/libraryos`) | Portable Ubuntu 24.04 (`gtk4`) or 22.04 (`--gtk3`) build; zero host deps |
-| [build-macos.sh](../building/build-macos.sh) | macOS (`dist/LibraryOS.app`) | Supports `--arm64`, `--amd64`, `--universal` |
-| [build-windows.ps1](../building/build-windows.ps1) | Windows (`dist\libraryos.exe`) | Native PowerShell build; supports `-Arch arm64` |
-| [build-windows-cross.sh](../building/build-windows-cross.sh) | Windows (`dist/libraryos.exe`) | Cross-compiles from Linux/macOS with `CGO_ENABLED=0` |
-| [build-windows-docker.sh](../building/build-windows-docker.sh) | Windows via Docker/Podman (`dist/libraryos.exe`) | Cross-compiles in container (`--amd64` / `--arm64`); skips Ubuntu/GTK stage |
-| [build-android.sh](../building/build-android.sh) | Android APK (`dist/libraryos-debug.apk` / `libraryos.apk`) | Wails v3 Android target (`--arm64`, `--amd64`, `--fat`, `--release`); uses [shell-android.nix](../building/shell-android.nix) on NixOS |
+| `wails3 dev` | Live-reload desktop dev | Watches `*.go`, regenerates bindings, runs Vite (`5173`) + `bin/libraryos-dev` |
+| `wails3 build` / `wails3 task linux:build` | Linux (`dist/libraryos`) | Add `EXTRA_TAGS=gtk3` for GTK3/WebKit2GTK 4.1 fallback |
+| `wails3 task linux:docker` | Portable Linux (`dist/libraryos`) | Ubuntu 24.04 (`gtk4`) or `GTK_VARIANT=gtk3` (Ubuntu 22.04) |
+| `wails3 task macos:build` | macOS (`dist/LibraryOS.app`) | `ARCH=arm64\|amd64\|universal` (must run on macOS) |
+| `wails3 task windows:build` | Native Windows (`dist/libraryos.exe`) | `ARCH=amd64\|arm64`, embeds `rsrc_windows_*.syso` |
+| `wails3 task windows:cross` | Cross-build Windows (`dist/libraryos*.exe`) | Pure-Go `CGO_ENABLED=0` from Linux/macOS (`ARCH=amd64\|arm64`) |
+| `wails3 task windows:docker` | Cross-build Windows in Docker | Skips Ubuntu/GTK stage (`ARCH=amd64\|arm64`) |
+| `wails3 task android:build` | Android APK (`dist/libraryos-*.apk`) | `ARCH=arm64\|amd64\|fat`, `PRODUCTION=true\|false` |
+| `wails3 task android:run:device` | Build, install & launch on phone | Uses `adb` over USB (`dev.libraryos.app`) |
+| `wails3 task test` | `go vet` + unit tests | Runs `./internal/...` |
+
+Pass `SKIP_FRONTEND=true` to any task when reusing an already-built `frontend/dist`. (`building/build-android.sh` is kept as the internal NDK + Gradle 9 helper invoked by `android:build`.)
 
 ---
 
-## Step 0: Always Build the Frontend First
+## Step 0: Regenerate Bindings & Build the Frontend First
 
-Before running any Go or Wails build command, compile the embedded frontend bundle:
+Before running any manual Go build command, regenerate the official Wails TypeScript bindings (whenever Go services/structs changed) and compile the embedded frontend bundle:
 
 ```bash
+wails3 generate bindings -ts -clean=true -d frontend/bindings
 cd frontend
 pnpm install --frozen-lockfile   # or `pnpm install` if no lockfile yet
 pnpm run build                   # runs `tsc --noEmit && vite build`
 cd ..
 ```
 
-This outputs `frontend/dist/`, which `main.go` embeds directly into the final executable.
+All build scripts in `building/` run `wails3 generate bindings` automatically when `wails3` is available (on `PATH` or at `~/go/bin/wails3`). This outputs `frontend/dist/`, which `main.go` embeds directly into the final executable.
 
 ---
 
 ## Common Production Flags
 
-Wails v3 recognizes the `production` build tag (switches to the minified runtime and disables dev-server hooks):
+Wails `v3.2.0`'s official `Taskfile.yml` uses these flags for release builds:
 
-- `-tags production` — required for release builds
+- `-tags production` — required for release builds (minified runtime, disables dev-server hooks)
+- `-trimpath -buildvcs=false` — reproducible builds without leaking local filesystem paths
 - `-ldflags="-s -w"` — strips debug symbols/DWARF to significantly reduce binary size
 - `-ldflags="-H windowsgui -s -w"` — Windows only; hides the background console window when double-clicking `libraryos.exe`
 
@@ -56,8 +62,8 @@ Wails v3 recognizes the `production` build tag (switches to the minified runtime
 Uses the multi-stage [Dockerfile.linux](../building/Dockerfile.linux) and [`.dockerignore`](../.dockerignore) to produce a clean `dist/libraryos` with zero host build dependencies (supports either `docker` or `podman`):
 
 ```bash
-./building/build-linux-docker.sh          # Ubuntu 24.04 (GTK4 + WebKitGTK 6.0)
-./building/build-linux-docker.sh --gtk3   # Ubuntu 22.04 (GTK3 + WebKit2GTK 4.1 — widest compat)
+wails3 task linux:docker                  # Ubuntu 24.04 (GTK4 + WebKitGTK 6.0)
+wails3 task linux:docker GTK_VARIANT=gtk3 # Ubuntu 22.04 (GTK3 + WebKit2GTK 4.1 — widest compat)
 ```
 
 ```mermaid
@@ -78,7 +84,7 @@ flowchart LR
 - **Stage 3 (`export`)**: `FROM scratch` so `docker build --output type=local,dest=dist` writes only `dist/libraryos` without leaving a container behind.
 - **Stage 4 (`windows-builder`) & Stage 5 (`export-windows`)**: cross-compiles pure-Go `libraryos.exe` (`--amd64` default) or `libraryos-arm64.exe` (`--arm64`) using `golang:1.26-bookworm` with `CGO_ENABLED=0 -ldflags="-H windowsgui -s -w"`. BuildKit skips Stage 2 completely when targeting Windows.
 - **Target machine**: needs only the matching runtime libraries (`./building/install-linux-deps.sh --runtime`, plus `--gtk3` if built with `--gtk3`).
-- **NixOS note**: start the Docker daemon first (`sudo systemctl start docker`) if it isn't running. Unlike `build-linux.sh`, the Docker binary links against standard glibc instead of `/nix/store`.
+- **NixOS note**: start the Docker daemon first (`sudo systemctl start docker`) if it isn't running. Unlike `wails3 build` inside `nix-shell`, the Docker binary links against standard glibc instead of `/nix/store`.
 
 ### Option B: Native Build Prerequisites
 
@@ -204,7 +210,7 @@ EOF
 
 ### Embedded Windows Resources (`winres/` & `rsrc_windows_*.syso`)
 
-LibraryOS embeds an app icon, `asInvoker` + `per monitor v2` DPI + Common Controls v6 + long-path-aware manifest, and `RT_VERSION` file metadata (`ProductName`, `FileDescription`, `FileVersion`, `Copyright`) via `rsrc_windows_amd64.syso` and `rsrc_windows_arm64.syso` at the repository root. Every Windows build (`go build`, `build-windows.ps1`, `build-windows-cross.sh`, and `build-windows-docker.sh`) links them automatically.
+LibraryOS embeds an app icon, `asInvoker` + `per monitor v2` DPI + Common Controls v6 + long-path-aware manifest, and `RT_VERSION` file metadata (`ProductName`, `FileDescription`, `FileVersion`, `Copyright`) via `rsrc_windows_amd64.syso` and `rsrc_windows_arm64.syso` at the repository root. Every Windows build (`windows:build`, `windows:cross`, `windows:docker`, or direct `go build`) links them automatically.
 
 After editing [winres/icon.png](../winres/icon.png) or [winres/winres.json](../winres/winres.json) (e.g., bumping the version), regenerate both `.syso` files:
 
@@ -233,8 +239,8 @@ go build -tags production -ldflags="-H windowsgui -s -w" -o dist\libraryos.exe .
 Reuses the shared `frontend` stage in [Dockerfile.linux](../building/Dockerfile.linux) and skips the Ubuntu/GTK stage completely (`--target export-windows`), requiring zero host Go/Node/pnpm setup:
 
 ```bash
-./building/build-windows-docker.sh          # Windows amd64 -> dist/libraryos.exe
-./building/build-windows-docker.sh --arm64  # Windows arm64 -> dist/libraryos-arm64.exe
+wails3 task windows:docker             # Windows amd64 -> dist/libraryos.exe
+wails3 task windows:docker ARCH=arm64  # Windows arm64 -> dist/libraryos-arm64.exe
 ```
 
 ### Cross-Compiling Windows from Linux/macOS (Host Toolchain)
@@ -289,9 +295,17 @@ On other systems with `ANDROID_HOME` and `ANDROID_NDK_HOME` set:
 
 ---
 
-## Optional: Using the `wails3` CLI
+## `wails3 dev` (Live Reload)
 
-If you install the Wails v3 CLI (`go install github.com/wailsapp/wails/v3/cmd/wails3@latest`), you can also use Wails's packaging tooling (`wails3 build`, `wails3 package`) to generate installers, icons, and platform manifests once you configure a `build/` directory.
+```bash
+# On NixOS (inside shell.nix)
+nix-shell --run "wails3 dev"
+
+# On macOS / Windows / other Linux distros
+wails3 dev
+```
+
+`wails3 dev` watches `*.go` files, regenerates `frontend/bindings/`, rebuilds `bin/libraryos-dev`, starts Vite on port `5173` with HMR, and launches the desktop window.
 
 ---
 

@@ -42,7 +42,7 @@ go run .
 ```
 
 > [!TIP]
-> To build portable binaries without installing host build deps, use `./building/build-linux-docker.sh` (add `--gtk3` for Ubuntu 22.04 compatibility) or `./building/build-windows-docker.sh` (add `--arm64` for Windows ARM64). See [Building Full Binaries](building.md).
+> To build portable binaries without installing host build deps, use `wails3 task linux:docker` (add `GTK_VARIANT=gtk3` for Ubuntu 22.04 compatibility) or `wails3 task windows:docker` (add `ARCH=arm64` for Windows ARM64). See [Building Full Binaries](building.md).
 
 ### macOS & Windows
 
@@ -58,6 +58,10 @@ go build -o libraryos .    # libraryos.exe on Windows
 
 | Task | Command |
 | :--- | :--- |
+| Run app with live reload (NixOS) | `nix-shell --run "wails3 dev"` |
+| Build production binary (NixOS) | `nix-shell --run "wails3 build"` |
+| Cross-build Windows `amd64` / `arm64` | `wails3 task windows:cross` (add `ARCH=arm64`) |
+| Run app locally without watcher (NixOS) | `nix-shell --run "go run ."` |
 | Regenerate Wails TS bindings | `wails3 generate bindings -ts -clean=true -d frontend/bindings` |
 | Rebuild frontend bundle | `cd frontend && pnpm run build` |
 | Type-check frontend only | `cd frontend && pnpm exec tsc --noEmit` |

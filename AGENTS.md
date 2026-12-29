@@ -16,7 +16,7 @@
 ## Platform & Build Invariants
 - **NixOS:** Use `shell.nix` (`building/shell-android.nix` for Android) rather than creating a `flake.nix`.
 - **Node.js:** Keep build scripts and docs requiring **Node.js `>= 22.13`** (`pdfjs-dist 5` / `vite 6`).
-- **Pure-Go core:** Keep `internal/` free of CGo so Windows `CGO_ENABLED=0` cross-builds (`building/build-windows-cross.sh`, `building/build-windows-docker.sh`) keep working.
+- **Pure-Go core:** Keep `internal/` free of CGo so Windows `CGO_ENABLED=0` cross-builds (`wails3 task windows:cross`, `wails3 task windows:docker`) keep working.
 - **Offline-first:** Do not add CDN assets, external network requirements, or telemetry.
 - **Security:** Never interpolate shell strings in `exec.Command`, and keep `/local/*` routes resolving SQLite IDs only (never raw filesystem paths).
 

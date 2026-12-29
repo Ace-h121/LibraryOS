@@ -61,7 +61,7 @@ func main() {
 				SetTitle("Import Digital Books").
 				CanChooseFiles(true).
 				CanChooseDirectories(false).
-				AddFilter("Digital Books", "*.cbt;*.epub;*.pdf;*.mobi;*.azw;*.azw3;*.kf8;*.fb2;*.cbz;*.cbr;*.txt;*.md;*.html;*.htm;*.djvu;*.rtf").
+				AddFilter("Digital Books", "*.cbt;*.epub;*.pdf;*.mobi;*.azw;*.azw3;*.kf8;*.fb2;*.cbz;*.cbr;*.txt;*.md;*.html;*.htm;*.djvu;*.rtf;*.mp3;*.m4a;*.m4b").
 				AddFilter("All Files", "*.*").
 				PromptForMultipleSelection()
 		},

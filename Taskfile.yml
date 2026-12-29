@@ -1,0 +1,258 @@
+version: '3'
+
+vars:
+  BIN_DIR: bin
+  DIST_DIR: dist
+  APP_NAME: libraryos
+  DEV_APP_NAME: libraryos-dev
+  VITE_PORT: '{{.VITE_PORT | default 5173}}'
+  EXTRA_TAGS: '{{.EXTRA_TAGS | default ""}}'
+  SKIP_FRONTEND: '{{.SKIP_FRONTEND | default "false"}}'
+
+tasks:
+  bindings:
+    summary: Regenerate official Wails v3 TypeScript bindings
+    cmds:
+      - wails3 generate bindings -ts -clean=true -d frontend/bindings
+
+  frontend:install:
+    internal: true
+    dir: frontend
+    cmds:
+      - |
+        if [ -f pnpm-lock.yaml ]; then
+          pnpm install --frozen-lockfile
+        else
+          pnpm install
+        fi
+
+  frontend:build:
+    summary: Regenerate bindings and build the embedded Vite frontend bundle
+    deps:
+      - bindings
+      - frontend:install
+    dir: frontend
+    cmds:
+      - pnpm run build
+
+  ensure:frontend:dist:
+    internal: true
+    status:
+      - test -d frontend/dist
+    cmds:
+      - task: frontend:build
+
+  dev:frontend:
+    summary: Start the Vite dev server for `wails3 dev`
+    deps:
+      - frontend:install
+    dir: frontend
+    cmds:
+      - pnpm dev --port {{.VITE_PORT}} --strictPort
+
+  build:
+    summary: Build LibraryOS for the current OS (`DEV=true` for dev mode, else production)
+    cmds:
+      - |
+        if [ "{{.DEV}}" = "true" ]; then
+          wails3 task bindings
+          wails3 task ensure:frontend:dist
+          mkdir -p "{{.BIN_DIR}}"
+          TAGS="{{.EXTRA_TAGS}}"
+          OUT="{{.BIN_DIR}}/{{.DEV_APP_NAME}}"
+          if [ "{{OS}}" = "windows" ]; then OUT="${OUT}.exe"; fi
+          if [ -n "${TAGS}" ]; then
+            go build -tags "${TAGS}" -buildvcs=false -gcflags=all="-l" -o "${OUT}" .
+          else
+            go build -buildvcs=false -gcflags=all="-l" -o "${OUT}" .
+          fi
+        else
+          if [ "{{.SKIP_FRONTEND}}" != "true" ]; then
+            wails3 task frontend:build
+          fi
+          mkdir -p "{{.DIST_DIR}}"
+          TAGS="production"
+          if [ -n "{{.EXTRA_TAGS}}" ]; then TAGS="${TAGS},{{.EXTRA_TAGS}}"; fi
+          if [ "{{OS}}" = "windows" ]; then
+            OUT="{{.DIST_DIR}}/{{.APP_NAME}}.exe"
+            go build -tags "${TAGS}" -trimpath -buildvcs=false -ldflags="-H windowsgui -s -w" -o "${OUT}" .
+          else
+            OUT="{{.DIST_DIR}}/{{.APP_NAME}}"
+            go build -tags "${TAGS}" -trimpath -buildvcs=false -ldflags="-s -w" -o "${OUT}" .
+          fi
+          ls -lh "${OUT}"
+        fi
+
+  run:
+    summary: Run the built LibraryOS dev binary (used by `wails3 dev`)
+    cmds:
+      - ./{{.BIN_DIR}}/{{.DEV_APP_NAME}}{{if eq OS "windows"}}.exe{{end}}
+
+  test:
+    summary: Run Go vet and unit tests
+    cmds:
+      - go vet ./internal/...
+      - go test -count=1 ./internal/...
+
+  # ---------------------------------------------------------------------------
+  # Linux
+  # ---------------------------------------------------------------------------
+  linux:build:
+    summary: Build production Linux binary (`EXTRA_TAGS=gtk3` for GTK3/WebKit2GTK 4.1)
+    cmds:
+      - task: build
+        vars:
+          DEV: "false"
+          EXTRA_TAGS: '{{.EXTRA_TAGS}}'
+          SKIP_FRONTEND: '{{.SKIP_FRONTEND}}'
+
+  linux:docker:
+    summary: Build portable Linux binary in Docker/Podman (`GTK_VARIANT=gtk4|gtk3`)
+    vars:
+      GTK_VARIANT: '{{.GTK_VARIANT | default "gtk4"}}'
+    cmds:
+      - |
+        ENGINE="$(command -v docker || command -v podman || true)"
+        if [ -z "${ENGINE}" ]; then
+          echo "Error: docker or podman is required." >&2
+          exit 1
+        fi
+        BASE_IMAGE="ubuntu:24.04"
+        if [ "{{.GTK_VARIANT}}" = "gtk3" ]; then BASE_IMAGE="ubuntu:22.04"; fi
+        mkdir -p "{{.DIST_DIR}}"
+        echo "==> Building LibraryOS for Linux in ${ENGINE} (${BASE_IMAGE}, {{.GTK_VARIANT}})..."
+        DOCKER_BUILDKIT=1 "${ENGINE}" build \
+          --file building/Dockerfile.linux \
+          --target export \
+          --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
+          --build-arg "GTK_VARIANT={{.GTK_VARIANT}}" \
+          --output "type=local,dest={{.DIST_DIR}}" \
+          .
+        ls -lh "{{.DIST_DIR}}/{{.APP_NAME}}"
+
+  # ---------------------------------------------------------------------------
+  # macOS (must run on macOS with Xcode Command Line Tools)
+  # ---------------------------------------------------------------------------
+  macos:build:
+    summary: Build macOS binary & LibraryOS.app (`ARCH=arm64|amd64|universal`)
+    vars:
+      MAC_ARCH: '{{.ARCH | default ARCH}}'
+    cmds:
+      - |
+        if [ "$(uname -s)" != "Darwin" ]; then
+          echo "Error: macos:build must be run on macOS." >&2
+          exit 1
+        fi
+        if [ "{{.SKIP_FRONTEND}}" != "true" ]; then
+          wails3 task frontend:build
+        fi
+        mkdir -p "{{.DIST_DIR}}"
+        TAGS="production"
+        if [ -n "{{.EXTRA_TAGS}}" ]; then TAGS="${TAGS},{{.EXTRA_TAGS}}"; fi
+        if [ "{{.MAC_ARCH}}" = "universal" ]; then
+          CGO_ENABLED=1 GOARCH=arm64 go build -tags "${TAGS}" -trimpath -buildvcs=false -ldflags="-s -w" -o "{{.DIST_DIR}}/{{.APP_NAME}}-arm64" .
+          CGO_ENABLED=1 GOARCH=amd64 go build -tags "${TAGS}" -trimpath -buildvcs=false -ldflags="-s -w" -o "{{.DIST_DIR}}/{{.APP_NAME}}-amd64" .
+          lipo -create -output "{{.DIST_DIR}}/{{.APP_NAME}}" "{{.DIST_DIR}}/{{.APP_NAME}}-arm64" "{{.DIST_DIR}}/{{.APP_NAME}}-amd64"
+        else
+          CGO_ENABLED=1 GOARCH="{{.MAC_ARCH}}" go build -tags "${TAGS}" -trimpath -buildvcs=false -ldflags="-s -w" -o "{{.DIST_DIR}}/{{.APP_NAME}}" .
+        fi
+        APP_DIR="{{.DIST_DIR}}/LibraryOS.app"
+        rm -rf "${APP_DIR}"
+        mkdir -p "${APP_DIR}/Contents/MacOS"
+        cp "{{.DIST_DIR}}/{{.APP_NAME}}" "${APP_DIR}/Contents/MacOS/LibraryOS"
+        chmod +x "${APP_DIR}/Contents/MacOS/LibraryOS"
+        cat > "${APP_DIR}/Contents/Info.plist" <<'PLIST'
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+          "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+          <key>CFBundleExecutable</key><string>LibraryOS</string>
+          <key>CFBundleIdentifier</key><string>dev.libraryos.app</string>
+          <key>CFBundleName</key><string>LibraryOS</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleShortVersionString</key><string>0.1.0</string>
+          <key>NSHighResolutionCapable</key><true/>
+        </dict>
+        </plist>
+        PLIST
+        ls -lh "{{.DIST_DIR}}/{{.APP_NAME}}"
+
+  # ---------------------------------------------------------------------------
+  # Windows (native & pure-Go CGO_ENABLED=0 cross-compile!)
+  # ---------------------------------------------------------------------------
+  windows:build:
+    summary: Build native Windows executable (`ARCH=amd64|arm64`)
+    vars:
+      WIN_ARCH: '{{.ARCH | default "amd64"}}'
+    cmds:
+      - |
+        if [ "{{.SKIP_FRONTEND}}" != "true" ]; then
+          wails3 task frontend:build
+        fi
+        mkdir -p "{{.DIST_DIR}}"
+        OUT="{{.DIST_DIR}}/{{.APP_NAME}}.exe"
+        if [ "{{.WIN_ARCH}}" = "arm64" ]; then OUT="{{.DIST_DIR}}/{{.APP_NAME}}-arm64.exe"; fi
+        GOOS=windows GOARCH="{{.WIN_ARCH}}" CGO_ENABLED=0 \
+          go build -tags production -trimpath -buildvcs=false -ldflags="-H windowsgui -s -w" -o "${OUT}" .
+        ls -lh "${OUT}"
+
+  windows:cross:
+    summary: Cross-compile Windows executable from Linux/macOS with CGO_ENABLED=0 (`ARCH=amd64|arm64`)
+    cmds:
+      - task: windows:build
+        vars:
+          ARCH: '{{.ARCH | default "amd64"}}'
+          SKIP_FRONTEND: '{{.SKIP_FRONTEND}}'
+
+  windows:docker:
+    summary: Cross-compile Windows executable in Docker/Podman (`ARCH=amd64|arm64`)
+    vars:
+      WIN_ARCH: '{{.ARCH | default "amd64"}}'
+    cmds:
+      - |
+        ENGINE="$(command -v docker || command -v podman || true)"
+        if [ -z "${ENGINE}" ]; then
+          echo "Error: docker or podman is required." >&2
+          exit 1
+        fi
+        OUT_NAME="{{.APP_NAME}}.exe"
+        if [ "{{.WIN_ARCH}}" = "arm64" ]; then OUT_NAME="{{.APP_NAME}}-arm64.exe"; fi
+        mkdir -p "{{.DIST_DIR}}"
+        echo "==> Cross-compiling LibraryOS for Windows ({{.WIN_ARCH}}) in ${ENGINE}..."
+        DOCKER_BUILDKIT=1 "${ENGINE}" build \
+          --file building/Dockerfile.linux \
+          --target export-windows \
+          --build-arg "WINDOWS_ARCH={{.WIN_ARCH}}" \
+          --output "type=local,dest={{.DIST_DIR}}" \
+          .
+        ls -lh "{{.DIST_DIR}}/${OUT_NAME}"
+
+  # ---------------------------------------------------------------------------
+  # Android (delegates to building/build-android.sh for NDK + Gradle 9 handling)
+  # ---------------------------------------------------------------------------
+  android:build:
+    summary: Build Android APK (`ARCH=arm64|amd64|fat`, `PRODUCTION=true|false`)
+    vars:
+      ANDROID_ARCH: '{{.ARCH | default "arm64"}}'
+      PRODUCTION: '{{.PRODUCTION | default "false"}}'
+    cmds:
+      - |
+        FLAGS="--{{.ANDROID_ARCH}}"
+        if [ "{{.PRODUCTION}}" = "true" ]; then FLAGS="${FLAGS} --release"; fi
+        if [ "{{.SKIP_FRONTEND}}" = "true" ]; then FLAGS="${FLAGS} --skip-frontend"; fi
+        ./building/build-android.sh ${FLAGS}
+
+  android:run:device:
+    summary: Build arm64 debug APK, install via adb, and launch on connected phone
+    deps:
+      - task: android:build
+        vars:
+          ARCH: arm64
+          PRODUCTION: "false"
+          SKIP_FRONTEND: '{{.SKIP_FRONTEND}}'
+    cmds:
+      - |
+        ADB="$(command -v adb || echo "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-${HOME}/Android/Sdk}}/platform-tools/adb")"
+        "${ADB}" install -r "{{.DIST_DIR}}/libraryos-debug.apk"
+        "${ADB}" shell am start -n dev.libraryos.app/com.wails.app.MainActivity

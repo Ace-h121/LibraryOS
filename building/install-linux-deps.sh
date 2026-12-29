@@ -55,7 +55,7 @@ fi
 if [[ "${OS_ID}" == "nixos" ]]; then
   echo "Detected NixOS — use the included shell.nix instead of installing global packages:"
   echo "  nix-shell"
-  echo "  ./building/build-linux.sh"
+  echo "  nix-shell --run 'wails3 build'"
   exit 0
 fi
 

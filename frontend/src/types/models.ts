@@ -4,6 +4,7 @@
 //   wails3 generate bindings -ts -clean=true -d frontend/bindings
 
 export {
+  AppCapabilities,
   Collection,
   ImportResult,
   Item,
@@ -24,23 +25,6 @@ export type ReadingStatus =
   | 'dropped'
 
 export type StorageMode = 'reference' | 'managed'
-
-/** Formats supported inside LibraryOS's built-in reader (foliate-js, pdf.js, TXT/MD/HTML). */
-export const BUILTIN_FORMATS = new Set([
-  'epub',
-  'pdf',
-  'mobi',
-  'azw',
-  'azw3',
-  'kf8',
-  'fb2',
-  'cbz',
-  'txt',
-  'md',
-  'html',
-  'cbt',
-  'cbr',
-])
 
 export type AppView =
   | 'home'

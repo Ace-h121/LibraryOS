@@ -1,29 +1,26 @@
 import { Check, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { STATUS_META, toReadingStatus } from '../lib/format'
+import { getStatusMeta, toReadingStatus } from '../lib/format'
 import type { Item, ReadingStatus, ReviewInput } from '../types/models'
 import { StarRating } from './StarRating'
 
-const MAX_REVIEW_CHARS = 2000
-
-const STATUS_OPTIONS: ReadingStatus[] = [
-  'unstarted',
-  'reading',
-  'finished',
-  'reference',
-  'dropped',
-]
-
 interface ReviewEditorProps {
   item: Item
+  statuses: string[]
+  maxReviewLength: number
   onSave: (input: ReviewInput) => Promise<void>
 }
 
 /**
  * Personal rating, reading status, and short review editor saved to the user's local profile.
- * Matches the Go validation rules: 0.5–5.0 half-star increments and max 2,000 characters.
+ * Statuses and max review length come from the Go backend (`LibraryService.GetCapabilities`).
  */
-export function ReviewEditor({ item, onSave }: ReviewEditorProps) {
+export function ReviewEditor({
+  item,
+  statuses,
+  maxReviewLength,
+  onSave,
+}: ReviewEditorProps) {
   const [rating, setRating] = useState<number | null>(item.rating)
   const [reviewText, setReviewText] = useState(item.reviewText)
   const [status, setStatus] = useState<ReadingStatus>(() => toReadingStatus(item.status))
@@ -45,7 +42,7 @@ export function ReviewEditor({ item, onSave }: ReviewEditorProps) {
     reviewText.trim() !== item.reviewText.trim() ||
     status !== item.status
 
-  const remaining = MAX_REVIEW_CHARS - reviewText.length
+  const remaining = maxReviewLength - reviewText.length
 
   const handleSave = async () => {
     setSaving(true)
@@ -83,14 +80,14 @@ export function ReviewEditor({ item, onSave }: ReviewEditorProps) {
 
         {/* Reading status chips */}
         <div className="flex flex-wrap gap-1.5">
-          {STATUS_OPTIONS.map((opt) => {
+          {statuses.map((opt) => {
             const active = status === opt
-            const meta = STATUS_META[opt]
+            const meta = getStatusMeta(opt)
             return (
               <button
                 key={opt}
                 type="button"
-                onClick={() => setStatus(opt)}
+                onClick={() => setStatus(toReadingStatus(opt))}
                 className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
                   active
                     ? meta.className
@@ -125,7 +122,7 @@ export function ReviewEditor({ item, onSave }: ReviewEditorProps) {
       <div>
         <textarea
           value={reviewText}
-          onChange={(e) => setReviewText(e.target.value.slice(0, MAX_REVIEW_CHARS))}
+          onChange={(e) => setReviewText(e.target.value.slice(0, maxReviewLength))}
           rows={4}
           placeholder="Write a short note or review for your profile..."
           className="steam-scroll w-full resize-none rounded-lg border border-white/10 bg-[var(--steam-bg)] p-3 text-sm leading-relaxed text-[#e6edf5] placeholder-[#627386] transition focus:border-[var(--steam-accent)]"

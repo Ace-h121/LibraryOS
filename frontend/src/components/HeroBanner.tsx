@@ -1,17 +1,19 @@
-import { BookOpen, ExternalLink, Info } from 'lucide-react'
+import { BookOpen, ExternalLink, Headphones, Info } from 'lucide-react'
 import {
   formatBadgeClass,
   formatRelativeDate,
   getStatusMeta,
+  isAudioFormat,
   placeholderGradient,
 } from '../lib/format'
-import { BUILTIN_FORMATS, type Collection, type Item } from '../types/models'
+import type { Collection, Item } from '../types/models'
 import { AddToBookshelfButton } from './AddToBookshelfButton'
 import { StarRating } from './StarRating'
 
 interface HeroBannerProps {
   item: Item
   collections: Collection[]
+  builtinFormats: Set<string>
   onRead: (item: Item) => void
   onDetails: (item: Item) => void
   onToggleCollection: (itemId: string, collectionId: string) => Promise<void>
@@ -26,12 +28,14 @@ interface HeroBannerProps {
 export function HeroBanner({
   item,
   collections,
+  builtinFormats,
   onRead,
   onDetails,
   onToggleCollection,
   onCreateCollection,
 }: HeroBannerProps) {
-  const canReadBuiltin = BUILTIN_FORMATS.has(item.format.toLowerCase())
+  const canReadBuiltin = builtinFormats.has(item.format.toLowerCase())
+  const isAudio = isAudioFormat(item.format)
   const statusInfo = getStatusMeta(item.status)
   const isResume = item.progressPct > 0 && item.progressPct < 100
 
@@ -119,7 +123,7 @@ export function HeroBanner({
             )}
             {item.lastOpenedAt && (
               <span className="text-xs text-[#93a4b8]">
-                Last read {formatRelativeDate(item.lastOpenedAt)}
+                {isAudio ? 'Last listened' : 'Last read'} {formatRelativeDate(item.lastOpenedAt)}
               </span>
             )}
           </div>
@@ -163,7 +167,11 @@ export function HeroBanner({
               className="theme-btn-action flex items-center gap-2 rounded-lg px-6 py-2.5 text-sm font-semibold shadow-lg"
             >
               {canReadBuiltin ? (
-                <BookOpen className="h-4.5 w-4.5" />
+                isAudio ? (
+                  <Headphones className="h-4.5 w-4.5" />
+                ) : (
+                  <BookOpen className="h-4.5 w-4.5" />
+                )
               ) : (
                 <ExternalLink className="h-4.5 w-4.5" />
               )}
@@ -171,7 +179,9 @@ export function HeroBanner({
                 {canReadBuiltin
                   ? isResume
                     ? `Resume · ${Math.round(item.progressPct)}%`
-                    : 'Read Now'
+                    : isAudio
+                      ? 'Listen Now'
+                      : 'Read Now'
                   : 'Open Externally'}
               </span>
             </button>

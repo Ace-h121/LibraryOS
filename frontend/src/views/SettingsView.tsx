@@ -8,6 +8,7 @@ import type { WatchedFolder } from '../types/models'
 interface SettingsViewProps {
   settings: Record<string, string>
   appearance: AppearancePrefs
+  supportedFormats: string[]
   watchedFolders: WatchedFolder[]
   onSaveSetting: (key: string, value: string) => Promise<void>
   onUpdateAppearance: (next: AppearancePrefs) => Promise<void>
@@ -20,8 +21,6 @@ interface SettingsViewProps {
 
 type SettingsTab = 'appearance' | 'library'
 
-const EXTERNAL_APP_FORMATS = ['pdf', 'epub', 'cbr', 'djvu', 'mobi', 'cbz']
-
 /**
  * Application settings split into two focused tabs:
  * - Appearance: top-left icon/title, color presets, custom pickers, card density/style
@@ -30,6 +29,7 @@ const EXTERNAL_APP_FORMATS = ['pdf', 'epub', 'cbr', 'djvu', 'mobi', 'cbz']
 export function SettingsView({
   settings,
   appearance,
+  supportedFormats,
   watchedFolders,
   onSaveSetting,
   onUpdateAppearance,
@@ -217,7 +217,7 @@ export function SettingsView({
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {EXTERNAL_APP_FORMATS.map((fmt) => {
+              {supportedFormats.map((fmt) => {
                 const key = `external_app_${fmt}`
                 return (
                   <label key={fmt} className="space-y-1">

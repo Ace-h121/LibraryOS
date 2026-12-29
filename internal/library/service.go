@@ -50,6 +50,19 @@ const itemSelectColumns = `
 	i.status, i.progress_pct, i.progress_loc, i.rating, i.review_text, i.review_updated,
 	i.last_opened_at, i.added_at, i.updated_at`
 
+// GetCapabilities returns backend-owned format lists and validation limits
+// so the frontend reads a single source of truth via Wails bindings.
+func (s *Service) GetCapabilities() db.AppCapabilities {
+	statuses := make([]string, len(db.StatusOrder))
+	copy(statuses, db.StatusOrder)
+	return db.AppCapabilities{
+		SupportedFormats: metadata.SupportedFormats(),
+		BuiltinFormats:   metadata.BuiltinFormats(),
+		Statuses:         statuses,
+		MaxReviewLength:  db.MaxReviewLength,
+	}
+}
+
 // ListItems queries items with optional search, filters, and sorting.
 func (s *Service) ListItems(q db.ItemQuery) ([]db.Item, error) {
 	var clauses []string

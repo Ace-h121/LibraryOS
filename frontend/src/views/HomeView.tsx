@@ -8,6 +8,7 @@ import type { Collection, Item } from '../types/models'
 interface HomeViewProps {
   items: Item[]
   collections: Collection[]
+  builtinFormats: Set<string>
   appearance: AppearancePrefs
   onOpenDetail: (item: Item) => void
   onRead: (item: Item) => void
@@ -25,6 +26,7 @@ interface HomeViewProps {
 export function HomeView({
   items,
   collections,
+  builtinFormats,
   appearance,
   onOpenDetail,
   onRead,
@@ -94,6 +96,7 @@ export function HomeView({
       <HeroBanner
         item={featured}
         collections={collections}
+        builtinFormats={builtinFormats}
         onRead={onRead}
         onDetails={onOpenDetail}
         onToggleCollection={onToggleCollection}

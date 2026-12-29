@@ -22,7 +22,7 @@ import (
 )
 
 // MaxReviewLength is the maximum number of characters allowed in a short review.
-const MaxReviewLength = 2000
+const MaxReviewLength = db.MaxReviewLength
 
 // DialogHooks provides optional native OS dialogs for avatar and backup files.
 type DialogHooks struct {

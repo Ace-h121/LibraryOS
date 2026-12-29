@@ -87,6 +87,7 @@ LibraryOS uses the official Wails v3 workflow:
   - `tarLoader.ts` — lightweight browser-side POSIX/USTAR `.tar` loader used to feed `.cbt` archives to `foliate-js`'s comic reader.
   - `PdfReader.tsx` — wraps `pdfjs-dist` with a locally bundled worker (`?url` import) and lazy page-1 cover thumbnail generation.
   - `TextReader.tsx` — renders `txt`, `md` (`marked`), and `html` sanitized via `DOMPurify`.
+  - `AudioReader.tsx` — streams `mp3`, `m4a`, and `m4b` audiobooks over `/local/book/{id}` HTTP Range requests with skip ±15s/30s, speed selector, sleep timer, and saved playback position.
 
 ---
 

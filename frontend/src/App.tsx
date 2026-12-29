@@ -16,7 +16,7 @@ import {
 import { toggleFullscreen } from './lib/window'
 import { ReaderShell } from './reader/ReaderShell'
 import {
-  BUILTIN_FORMATS,
+  AppCapabilities,
   ItemQuery,
   type AppView,
   type Collection,
@@ -67,6 +67,9 @@ export default function App() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [stats, setStats] = useState<ReadingStats | null>(null)
   const [settings, setSettings] = useState<Record<string, string>>({})
+  const [capabilities, setCapabilities] = useState<AppCapabilities>(
+    () => new AppCapabilities(),
+  )
 
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const [readingItemId, setReadingItemId] = useState<string | null>(null)
@@ -96,22 +99,36 @@ export default function App() {
 
   // Refresh the full catalog and derived stats from SQLite.
   const refreshAll = useCallback(async () => {
-    const [nextItems, nextCols, nextProfile, nextStats, nextSettings, nextFolders] =
-      await Promise.all([
-        LibraryService.ListItems(new ItemQuery()),
-        LibraryService.ListCollections(),
-        ProfileService.GetProfile(),
-        ProfileService.GetStats(),
-        SettingsService.GetAll(),
-        LibraryService.ListWatchedFolders(),
-      ])
+    const [
+      nextItems,
+      nextCols,
+      nextProfile,
+      nextStats,
+      nextSettings,
+      nextFolders,
+      nextCaps,
+    ] = await Promise.all([
+      LibraryService.ListItems(new ItemQuery()),
+      LibraryService.ListCollections(),
+      ProfileService.GetProfile(),
+      ProfileService.GetStats(),
+      SettingsService.GetAll(),
+      LibraryService.ListWatchedFolders(),
+      LibraryService.GetCapabilities(),
+    ])
     setItems(nextItems)
     setCollections(nextCols)
     setProfile(nextProfile)
     setStats(nextStats)
     setSettings(toStringMap(nextSettings))
     setWatchedFolders(nextFolders)
+    setCapabilities(nextCaps)
   }, [])
+
+  const builtinFormats = useMemo(
+    () => new Set(capabilities.builtinFormats.map((f) => f.toLowerCase())),
+    [capabilities.builtinFormats],
+  )
 
   // Initial load on startup.
   useEffect(() => {
@@ -268,7 +285,7 @@ export default function App() {
   }
 
   const openItemToRead = async (item: Item) => {
-    if (BUILTIN_FORMATS.has(item.format.toLowerCase()) && !item.missing) {
+    if (builtinFormats.has(item.format.toLowerCase()) && !item.missing) {
       try {
         const updated = await LibraryService.MarkOpened(item.id)
         setItems((prev) => prev.map((x) => (x.id === updated.id ? updated : x)))
@@ -383,6 +400,7 @@ export default function App() {
           <HomeView
             items={items}
             collections={collections}
+            builtinFormats={builtinFormats}
             appearance={appearance}
             onOpenDetail={openDetail}
             onRead={openItemToRead}
@@ -395,6 +413,7 @@ export default function App() {
           <LibraryView
             items={items}
             collections={collections}
+            statuses={capabilities.statuses}
             appearance={appearance}
             search={search}
             onSearchChange={setSearch}
@@ -430,6 +449,9 @@ export default function App() {
           <ItemDetailView
             item={selectedItem}
             collections={collections}
+            builtinFormats={builtinFormats}
+            statuses={capabilities.statuses}
+            maxReviewLength={capabilities.maxReviewLength}
             onBack={() => setView(prevView)}
             onRead={openItemToRead}
             onOpenExternally={openExternally}
@@ -478,6 +500,7 @@ export default function App() {
           <SettingsView
             settings={settings}
             appearance={appearance}
+            supportedFormats={capabilities.supportedFormats}
             watchedFolders={watchedFolders}
             onSaveSetting={handleSaveSetting}
             onUpdateAppearance={handleUpdateAppearance}
@@ -502,6 +525,7 @@ export default function App() {
           <HomeView
             items={items}
             collections={collections}
+            builtinFormats={builtinFormats}
             appearance={appearance}
             onOpenDetail={openDetail}
             onRead={openItemToRead}

@@ -6,10 +6,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"github.com/simonhull/audiometa"
 	"io"
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -27,6 +29,7 @@ type Extracted struct {
 	Tags          []string
 	CoverBytes    []byte
 	CoverExt      string
+	Chapters      []audiometa.Chapter
 }
 
 var formatMime = map[string]string{
@@ -46,6 +49,9 @@ var formatMime = map[string]string{
 	"htm":   "text/html; charset=utf-8",
 	"djvu":  "image/vnd.djvu",
 	"rtf":   "application/rtf",
+	"mp3":   "audio/mpeg",
+	"m4b":   "audio/mp4",
+	"m4a":   "audio/mp4",
 	"other": "application/octet-stream",
 }
 
@@ -67,9 +73,9 @@ var SupportedExtensions = map[string]string{
 	".djvu": "djvu",
 	".rtf":  "rtf",
 	".cbt":  "cbt",
-	".m4b": "m4b",
-	".m4a": "m4a",
-	".mp3": "mp3",
+	".m4b":  "m4b",
+	".m4a":  "m4a",
+	".mp3":  "mp3",
 }
 
 // BuiltinReadableFormats are rendered inside LibraryOS's built-in reader.
@@ -90,6 +96,43 @@ var BuiltinReadableFormats = map[string]bool{
 	"mp3":  true,
 	"m4b":  true,
 	"m4a":  true,
+}
+
+// BuiltinFormats returns the sorted list of formats rendered inside LibraryOS.
+func BuiltinFormats() []string {
+	out := make([]string, 0, len(BuiltinReadableFormats))
+	for f, ok := range BuiltinReadableFormats {
+		if ok {
+			out = append(out, f)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// SupportedFormats returns the sorted, deduplicated list of supported format names.
+func SupportedFormats() []string {
+	seen := make(map[string]struct{}, len(SupportedExtensions))
+	for _, f := range SupportedExtensions {
+		seen[f] = struct{}{}
+	}
+	out := make([]string, 0, len(seen))
+	for f := range seen {
+		out = append(out, f)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// SupportedFileFilterPattern builds a semicolon-delimited glob pattern (e.g. "*.epub;*.pdf")
+// from SupportedExtensions so OS file pickers stay in sync with DetectFormat.
+func SupportedFileFilterPattern() string {
+	exts := make([]string, 0, len(SupportedExtensions))
+	for ext := range SupportedExtensions {
+		exts = append(exts, "*"+ext)
+	}
+	sort.Strings(exts)
+	return strings.Join(exts, ";")
 }
 
 // DetectFormat returns the normalized format string and MIME type for a path.
@@ -130,6 +173,8 @@ func Extract(path string) Extracted {
 		parsed, err = extractCBT(path)
 	case "cbr":
 		parsed, err = extractCBR(path)
+	case "m4a", "m4b", "mp3":
+		parsed, err = ExtractAudio(path)
 	case "txt", "md", "html":
 		parsed, err = extractText(path, format)
 	default:
@@ -149,6 +194,7 @@ func Extract(path string) Extracted {
 	base.Publisher = strings.TrimSpace(parsed.Publisher)
 	base.PublishedDate = strings.TrimSpace(parsed.PublishedDate)
 	base.PageCount = parsed.PageCount
+	base.Chapters = parsed.Chapters
 	if len(parsed.Tags) > 0 {
 		base.Tags = parsed.Tags
 	}

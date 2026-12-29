@@ -10,7 +10,9 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FoliateTocItem } from 'foliate-js/view.js'
+import { isAudioFormat } from '../lib/format'
 import type { Item, ReaderPrefs, ReaderTheme } from '../types/models'
+import { AudioReader } from './AudioReader'
 import { FoliateReader, type ReaderHandle } from './FoliateReader'
 import { PdfReader } from './PdfReader'
 import { TextReader } from './TextReader'
@@ -117,6 +119,7 @@ export function ReaderShell({
   const isFoliate = FOLIATE_FORMATS.has(fmt)
   const isPdf = fmt === 'pdf'
   const isText = TEXT_FORMATS.has(fmt)
+  const isAudio = isAudioFormat(fmt)
 
   return (
     <div
@@ -167,20 +170,22 @@ export function ReaderShell({
             {Math.round(progressPct)}%
           </span>
 
-          <button
-            onClick={() => {
-              setShowTypography((v) => !v)
-              setShowToc(false)
-            }}
-            className={`rounded-lg p-1.5 transition ${
-              showTypography
-                ? 'bg-[#213245] text-[#66c0f4]'
-                : 'text-[#93a4b8] hover:bg-white/10 hover:text-white'
-            }`}
-            title="Appearance & Font"
-          >
-            <Type className="h-4 w-4" />
-          </button>
+          {!isAudio && (
+            <button
+              onClick={() => {
+                setShowTypography((v) => !v)
+                setShowToc(false)
+              }}
+              className={`rounded-lg p-1.5 transition ${
+                showTypography
+                  ? 'bg-[#213245] text-[#66c0f4]'
+                  : 'text-[#93a4b8] hover:bg-white/10 hover:text-white'
+              }`}
+              title="Appearance & Font"
+            >
+              <Type className="h-4 w-4" />
+            </button>
+          )}
 
           <button
             onClick={onOpenExternally}
@@ -245,6 +250,13 @@ export function ReaderShell({
             ref={readerRef}
             item={item}
             prefs={prefs}
+            onProgress={handleProgress}
+            onError={setError}
+          />
+        ) : isAudio ? (
+          <AudioReader
+            ref={readerRef}
+            item={item}
             onProgress={handleProgress}
             onError={setError}
           />

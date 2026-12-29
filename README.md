@@ -7,6 +7,7 @@ An offline-first, cross-platform (Linux, macOS, Windows) digital book library an
 - **SteamOS-Style Interface**: Customizable dark themes/presets, custom top-left brand name & icon, adjustable card size/roundness, dynamic hero banner, horizontal carousels, quick-access menu (`Tab`) with fullscreen & quit controls, instant search (`/`), and bookshelves/collections.
 - **Built-in Multi-Format Reader (100% Offline)**:
   - `EPUB`, `MOBI`, `AZW/AZW3/KF8` (DRM-free), `FB2/FB2.ZIP`, `CBZ`, `CBT` (`.tar`), and `CBR` (`.rar` + ZIP fallback) via `foliate-js`
+  - `MP3`, `M4A`, `M4B` audiobooks via the built-in HTML5 `<audio>` player (HTTP Range streaming, playback speed, sleep timer, saved position)
   - `PDF` via locally bundled `pdfjs-dist` worker with HTTP Range streaming & lazy page-1 cover thumbnails
   - `TXT`, `Markdown`, `HTML` with sanitized rendering & dark/sepia/light themes
   - External OS launcher fallback for exotic or DRM-protected formats (`.djvu`, `.rtf`, etc.)

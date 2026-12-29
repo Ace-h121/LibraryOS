@@ -26,6 +26,27 @@ var ValidStatuses = map[string]bool{
 	StatusDropped:   true,
 }
 
+// MaxReviewLength is the single source of truth for the maximum short-review length.
+const MaxReviewLength = 2000
+
+// StatusOrder lists all valid reading statuses in display order.
+var StatusOrder = []string{
+	StatusUnstarted,
+	StatusReading,
+	StatusFinished,
+	StatusReference,
+	StatusDropped,
+}
+
+// AppCapabilities exposes backend-owned format lists and validation limits
+// to the frontend via Wails bindings so neither side duplicates them.
+type AppCapabilities struct {
+	SupportedFormats []string `json:"supportedFormats"`
+	BuiltinFormats   []string `json:"builtinFormats"`
+	Statuses         []string `json:"statuses"`
+	MaxReviewLength  int      `json:"maxReviewLength"`
+}
+
 // Profile represents the single local user profile.
 type Profile struct {
 	ID          int       `json:"id"`

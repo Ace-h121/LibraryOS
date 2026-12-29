@@ -27,12 +27,12 @@
 
 ### Pure metadata + external launch
 1. Add the extension and MIME type to `SupportedExtensions` and `formatMime` in [internal/metadata/extract.go](../internal/metadata/extract.go).
+   *(Both the `PickFiles` filter in `main.go` and the frontend's supported/external format list derive automatically from `SupportedExtensions` via `GetCapabilities()`.)*
 2. Add a branch in `Extract()` with a pure-Go extractor in `internal/metadata/<format>.go` (gracefully falling back to filename title if parsing fails).
-3. Add the extension filter to `PickFiles` in [main.go](../main.go).
-4. Add a badge color case in `formatBadgeClass()` in [frontend/src/lib/format.ts](../frontend/src/lib/format.ts).
+3. Add a badge color case in `formatBadgeClass()` in [frontend/src/lib/format.ts](../frontend/src/lib/format.ts).
 
 ### Built-in reading support
-1. Add the format to `BuiltinReadableFormats` in `internal/metadata/extract.go` and `BUILTIN_FORMATS` in `frontend/src/types/models.ts`.
+1. Add the format to `BuiltinReadableFormats` in [internal/metadata/extract.go](../internal/metadata/extract.go) — the frontend reads this list directly from `LibraryService.GetCapabilities()`.
 2. Route it to an existing engine (`FOLIATE_FORMATS`, `TEXT_FORMATS`, or `PdfReader`) or add a new component inside `frontend/src/reader/` and mount it from `ReaderShell.tsx`.
 
 ---

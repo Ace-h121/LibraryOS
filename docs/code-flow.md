@@ -218,6 +218,7 @@ flowchart TD
     ReaderShell --> Foliate["FoliateReader.tsx<br/>EPUB / MOBI / AZW3 / FB2 / CBZ / CBT / CBR"]
     ReaderShell --> Pdf["PdfReader.tsx<br/>pdfjs-dist w/ local worker"]
     ReaderShell --> Text["TextReader.tsx<br/>TXT / MD / sanitized HTML"]
+    ReaderShell --> Audio["AudioReader.tsx<br/>MP3 / M4A / M4B"]
 ```
 
 ### "Where Do I Edit X?" Cheat Sheet
@@ -239,6 +240,7 @@ flowchart TD
 | EPUB dark mode CSS, iframe arrow-key forwarding, or CBT/CBR loading | `frontend/src/reader/FoliateReader.tsx` + `tarLoader.ts` |
 | PDF zoom, page jump, or page-1 cover thumbnail generation | `frontend/src/reader/PdfReader.tsx` |
 | Markdown / plain text / HTML reading & sanitization | `frontend/src/reader/TextReader.tsx` |
+| Audiobook playback, seek bar, speed & sleep timer | `frontend/src/reader/AudioReader.tsx` |
 
 ### Three Tricky Frontend Details Worth Knowing
 

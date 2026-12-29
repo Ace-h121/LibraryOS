@@ -3,13 +3,14 @@ import { useMemo, useState } from 'react'
 import { AddBooksToShelfModal } from '../components/AddBooksToShelfModal'
 import { BookCard } from '../components/BookCard'
 import { SteamSelect } from '../components/SteamSelect'
-import { STATUS_META } from '../lib/format'
+import { getStatusMeta, toReadingStatus } from '../lib/format'
 import { libraryGridStyle, type AppearancePrefs } from '../lib/theme'
 import type { Collection, Item, ReadingStatus } from '../types/models'
 
 interface LibraryViewProps {
   items: Item[]
   collections: Collection[]
+  statuses: string[]
   appearance: AppearancePrefs
   search: string
   onSearchChange: (value: string) => void
@@ -23,15 +24,6 @@ interface LibraryViewProps {
 
 type SortKey = 'added' | 'opened' | 'title' | 'author' | 'rating' | 'size'
 
-const STATUS_FILTERS: ('all' | ReadingStatus)[] = [
-  'all',
-  'unstarted',
-  'reading',
-  'finished',
-  'reference',
-  'dropped',
-]
-
 /**
  * Full filterable and sortable grid view of the entire library.
  * All filtering runs instantaneously in-memory against the loaded catalog.
@@ -39,6 +31,7 @@ const STATUS_FILTERS: ('all' | ReadingStatus)[] = [
 export function LibraryView({
   items,
   collections,
+  statuses,
   appearance,
   search,
   onSearchChange,
@@ -266,18 +259,21 @@ export function LibraryView({
 
         <span className="mx-1 h-4 w-px bg-white/10" />
 
-        {STATUS_FILTERS.map((st) => {
+        {['all', ...statuses].map((st) => {
           const active = statusFilter === st
-          const label = st === 'all' ? 'All Statuses' : STATUS_META[st].label
+          const meta = st === 'all' ? null : getStatusMeta(st)
+          const label = meta ? meta.label : 'All Statuses'
           return (
             <button
               key={st}
-              onClick={() => setStatusFilter(st)}
+              onClick={() =>
+                setStatusFilter(st === 'all' ? 'all' : toReadingStatus(st))
+              }
               className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                 active
-                  ? st === 'all'
-                    ? 'border-[var(--steam-accent)] bg-[var(--steam-accent-soft)] text-[var(--steam-accent)]'
-                    : STATUS_META[st].className
+                  ? meta
+                    ? meta.className
+                    : 'border-[var(--steam-accent)] bg-[var(--steam-accent-soft)] text-[var(--steam-accent)]'
                   : 'border-white/10 bg-[var(--steam-bg-elevated)] text-[#93a4b8] hover:border-white/25 hover:text-white'
               }`}
             >

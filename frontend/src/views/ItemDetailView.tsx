@@ -6,6 +6,7 @@ import {
   ExternalLink,
   FolderPlus,
   HardDrive,
+  Headphones,
   Link2,
   Trash2,
 } from 'lucide-react'
@@ -18,19 +19,22 @@ import {
   formatBytes,
   formatRelativeDate,
   getStatusMeta,
+  isAudioFormat,
   placeholderGradient,
 } from '../lib/format'
-import {
-  BUILTIN_FORMATS,
-  type Collection,
-  type Item,
-  type ReviewInput,
-  type UpdateMetadataInput,
+import type {
+  Collection,
+  Item,
+  ReviewInput,
+  UpdateMetadataInput,
 } from '../types/models'
 
 interface ItemDetailViewProps {
   item: Item
   collections: Collection[]
+  builtinFormats: Set<string>
+  statuses: string[]
+  maxReviewLength: number
   onBack: () => void
   onRead: (item: Item) => void
   onOpenExternally: (item: Item) => void
@@ -50,6 +54,9 @@ interface ItemDetailViewProps {
 export function ItemDetailView({
   item,
   collections,
+  builtinFormats,
+  statuses,
+  maxReviewLength,
   onBack,
   onRead,
   onOpenExternally,
@@ -63,7 +70,8 @@ export function ItemDetailView({
   const [editingMeta, setEditingMeta] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  const canReadBuiltin = BUILTIN_FORMATS.has(item.format.toLowerCase())
+  const canReadBuiltin = builtinFormats.has(item.format.toLowerCase())
+  const isAudio = isAudioFormat(item.format)
   const statusInfo = getStatusMeta(item.status)
   const isResume = item.progressPct > 0 && item.progressPct < 100
 
@@ -184,10 +192,16 @@ export function ItemDetailView({
                     onClick={() => onRead(item)}
                     className="theme-btn-action flex items-center gap-2 rounded-lg px-6 py-2.5 text-sm font-semibold shadow-lg"
                   >
-                    <BookOpen className="h-4.5 w-4.5" />
+                    {isAudio ? (
+                      <Headphones className="h-4.5 w-4.5" />
+                    ) : (
+                      <BookOpen className="h-4.5 w-4.5" />
+                    )}
                     {isResume
                       ? `Resume · ${Math.round(item.progressPct)}%`
-                      : 'Read Now'}
+                      : isAudio
+                        ? 'Listen Now'
+                        : 'Read Now'}
                   </button>
                 )}
 
@@ -236,7 +250,12 @@ export function ItemDetailView({
       <div className="grid grid-cols-1 gap-5 px-4 pt-6 sm:gap-6 sm:px-8 sm:pt-7 lg:grid-cols-3">
         {/* Left column: Review editor + Synopsis */}
         <div className="space-y-6 lg:col-span-2">
-          <ReviewEditor item={item} onSave={onSaveReview} />
+          <ReviewEditor
+            item={item}
+            statuses={statuses}
+            maxReviewLength={maxReviewLength}
+            onSave={onSaveReview}
+          />
 
           <div className="rounded-xl border border-white/10 bg-[var(--steam-bg-elevated)] p-5">
             <h3 className="text-sm font-semibold uppercase tracking-wider text-[#93a4b8]">

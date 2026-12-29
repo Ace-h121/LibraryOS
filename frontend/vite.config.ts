@@ -16,7 +16,8 @@ export default defineConfig({
     target: 'es2022',
   },
   server: {
-    port: 5173,
+    host: '127.0.0.1',
+    port: 9245,
     strictPort: true,
   },
   // Prevent Vite from trying to pre-bundle foliate-js's native ESM subpaths and Web Workers.

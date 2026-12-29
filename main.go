@@ -9,6 +9,7 @@ import (
 
 	"libraryos/internal/db"
 	"libraryos/internal/library"
+	"libraryos/internal/metadata"
 	"libraryos/internal/paths"
 	"libraryos/internal/profile"
 	"libraryos/internal/server"
@@ -61,7 +62,7 @@ func main() {
 				SetTitle("Import Digital Books").
 				CanChooseFiles(true).
 				CanChooseDirectories(false).
-				AddFilter("Digital Books", "*.cbt;*.epub;*.pdf;*.mobi;*.azw;*.azw3;*.kf8;*.fb2;*.cbz;*.cbr;*.txt;*.md;*.html;*.htm;*.djvu;*.rtf;*.mp3;*.m4a;*.m4b").
+				AddFilter("Digital Books", metadata.SupportedFileFilterPattern()).
 				AddFilter("All Files", "*.*").
 				PromptForMultipleSelection()
 		},

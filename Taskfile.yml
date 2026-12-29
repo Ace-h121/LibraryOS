@@ -5,7 +5,7 @@ vars:
   DIST_DIR: dist
   APP_NAME: libraryos
   DEV_APP_NAME: libraryos-dev
-  VITE_PORT: '{{.VITE_PORT | default 5173}}'
+  VITE_PORT: '{{.VITE_PORT | default 9245}}'
   EXTRA_TAGS: '{{.EXTRA_TAGS | default ""}}'
   SKIP_FRONTEND: '{{.SKIP_FRONTEND | default "false"}}'
 
@@ -48,7 +48,7 @@ tasks:
       - frontend:install
     dir: frontend
     cmds:
-      - pnpm dev --port {{.VITE_PORT}} --strictPort
+      - pnpm dev --port "${WAILS_VITE_PORT:-{{.VITE_PORT}}}" --strictPort
 
   build:
     summary: Build LibraryOS for the current OS (`DEV=true` for dev mode, else production)

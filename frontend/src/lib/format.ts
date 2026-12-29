@@ -11,6 +11,24 @@ export function formatBytes(bytes: number): string {
   return `${val >= 10 || exp === 0 ? val.toFixed(0) : val.toFixed(1)} ${units[exp]}`
 }
 
+/** Format playback seconds as H:MM:SS or M:SS. */
+export function formatDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '0:00'
+  const total = Math.floor(seconds)
+  const hrs = Math.floor(total / 3600)
+  const mins = Math.floor((total % 3600) / 60)
+  const secs = total % 60
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${mins}:${pad(secs)}`
+}
+
+const AUDIO_FORMAT_SET = new Set(['mp3', 'm4a', 'm4b'])
+
+/** Return true when the format is an audiobook played in AudioReader. */
+export function isAudioFormat(format: string): boolean {
+  return AUDIO_FORMAT_SET.has(format.toLowerCase())
+}
+
 /** Human-friendly relative timestamp ("Today", "3 days ago", or short date). */
 export function formatRelativeDate(iso?: string | null): string {
   if (!iso) return 'Never'
@@ -89,6 +107,10 @@ export function formatBadgeClass(format: string): string {
     case 'txt':
     case 'html':
       return 'bg-emerald-500/25 text-emerald-200 border-emerald-400/40'
+    case 'mp3':
+    case 'm4a':
+    case 'm4b':
+      return 'bg-fuchsia-500/25 text-fuchsia-200 border-fuchsia-400/40'
     default:
       return 'bg-slate-600/40 text-slate-200 border-slate-400/30'
   }

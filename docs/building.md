@@ -305,7 +305,7 @@ nix-shell --run "wails3 dev"
 wails3 dev
 ```
 
-`wails3 dev` watches `*.go` files, regenerates `frontend/bindings/`, rebuilds `bin/libraryos-dev`, starts Vite on port `5173` with HMR, and launches the desktop window.
+`wails3 dev` watches `*.go` files, regenerates `frontend/bindings/`, rebuilds `bin/libraryos-dev`, starts Vite on port `9245` with HMR, and launches the desktop window.
 
 ---
 

@@ -29,9 +29,18 @@ type DialogHooks struct {
 
 // Service manages books, metadata, collections, watched folders, and external launching.
 type Service struct {
-	db      *sql.DB
-	paths   paths.AppPaths
-	dialogs DialogHooks
+	db           *sql.DB
+	paths        paths.AppPaths
+	dialogs      DialogHooks
+	mediaBaseURL string
+}
+
+func (s *Service) SetMediaBaseURL(url string) {
+	s.mediaBaseURL = url
+}
+
+func (s *Service) GetMediaBaseURL() string {
+	return s.mediaBaseURL
 }
 
 // NewService constructs a Library Service.

@@ -19,4 +19,4 @@ Welcome to **LibraryOS** — an offline-first, cross-platform desktop digital bo
 2. **React frontend (`frontend/src/`)** renders the SteamOS-inspired UI and hosts the built-in offline readers (`foliate-js`, `pdfjs-dist`, `marked` + `DOMPurify`).
 3. **Two communication channels connect them:**
    - **Typed RPC** via `@wailsio/runtime` and Wails-generated `frontend/bindings/` for small metadata commands and queries.
-   - **HTTP Range streaming** via `internal/server/media.go` (`/local/book/{id}`, `/local/comic/{id}/*`, `/local/cover/{id}`, `/local/avatar`, `/local/brand-icon`) for binary book files, comic pages, and images.
+   - **HTTP Range streaming** via `internal/server/media.go` (`/local/book/{id}`, `/local/comic/{id}/*`, `/local/audio/{id}/chapters`, `/local/cover/{id}`, `/local/avatar`, `/local/brand-icon`) plus a loopback-only `127.0.0.1:0` listener for `<audio>` playback and on-the-fly MP4 cover-track patching (`mp4patch.go`).

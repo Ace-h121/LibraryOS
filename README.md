@@ -7,7 +7,7 @@ An offline-first, cross-platform (Linux, macOS, Windows) digital book library an
 - **SteamOS-Style Interface**: Customizable dark themes/presets, custom top-left brand name & icon, adjustable card size/roundness, dynamic hero banner, horizontal carousels, quick-access menu (`Tab`) with fullscreen & quit controls, instant search (`/`), and bookshelves/collections.
 - **Built-in Multi-Format Reader (100% Offline)**:
   - `EPUB`, `MOBI`, `AZW/AZW3/KF8` (DRM-free), `FB2/FB2.ZIP`, `CBZ`, `CBT` (`.tar`), and `CBR` (`.rar` + ZIP fallback) via `foliate-js`
-  - `MP3`, `M4A`, `M4B` audiobooks via the built-in HTML5 `<audio>` player (HTTP Range streaming, playback speed, sleep timer, saved position)
+  - `MP3`, `M4A`, `M4B` audiobooks via the built-in HTML5 `<audio>` player (loopback HTTP Range streaming, chapter skipping & drawer, zero-remux static cover-track patching for legacy `.m4b` files, playback speed, sleep timer, saved position)
   - `PDF` via locally bundled `pdfjs-dist` worker with HTTP Range streaming & lazy page-1 cover thumbnails
   - `TXT`, `Markdown`, `HTML` with sanitized rendering & dark/sepia/light themes
   - External OS launcher fallback for exotic or DRM-protected formats (`.djvu`, `.rtf`, etc.)
@@ -18,7 +18,7 @@ An offline-first, cross-platform (Linux, macOS, Windows) digital book library an
 
 - **Desktop shell & backend**: [Wails v3](https://v3.wails.io/) (Go)
 - **Database**: Embedded pure-Go SQLite (`modernc.org/sqlite`) in WAL mode
-- **Media streaming**: Wails `AssetOptions.Middleware` serving `/local/book/{id}`, `/local/comic/{id}/*`, `/local/cover/{id}`, `/local/avatar`, and `/local/brand-icon` with HTTP Range support (resolving IDs strictly via SQLite)
+- **Media streaming**: Wails `AssetOptions.Middleware` (plus a loopback-only `127.0.0.1:0` HTTP listener for `<audio>`) serving `/local/book/{id}`, `/local/comic/{id}/*`, `/local/audio/{id}/chapters`, `/local/cover/{id}`, `/local/avatar`, and `/local/brand-icon` with HTTP Range support (resolving IDs strictly via SQLite)
 - **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS v4 + `lucide-react`
 
 ## Development & Building

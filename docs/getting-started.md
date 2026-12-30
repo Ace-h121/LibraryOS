@@ -7,10 +7,10 @@ This guide gets you from a fresh clone to building, running, and testing **Libra
 - **Go** `1.26+`
 - **Node.js** `22.13+` and **`pnpm`** (required by `pdfjs-dist 5` and `vite 6`)
 - **OS WebView dependencies**:
-  - **Linux**: `gtk4`, `webkitgtk-6.0`, `libsoup-3`, `glib`, `pkg-config`
+  - **Linux**: `gtk4`, `webkitgtk-6.0`, `libsoup-3`, `glib`, `pkg-config`, plus GStreamer plugins (`base`, `good`, `bad`, `libav`) for MP3/M4A/M4B audiobook playback
   - **macOS**: Xcode Command Line Tools (`xcode-select --install`)
   - **Windows**: WebView2 Runtime (preinstalled on Windows 11 and modern Windows 10)
-- **Optional**: Wails v3 CLI (`go install github.com/wailsapp/wails/v3/cmd/wails3@latest`)
+- **Optional**: Wails v3 CLI (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0`)
 
 ---
 
@@ -18,7 +18,7 @@ This guide gets you from a fresh clone to building, running, and testing **Libra
 
 ### NixOS (Recommended)
 
-The repository includes a [shell.nix](../shell.nix) that provisions Go, Node.js 22, `pnpm`, `pkg-config`, GTK4, WebKitGTK 6.0, `libsoup_3`, and runtime GSettings schemas:
+The repository includes a [shell.nix](../shell.nix) that provisions Go, Node.js 22, `pnpm`, `pkg-config`, GTK4, WebKitGTK 6.0, `libsoup_3`, PipeWire + GStreamer plugins (`base`/`good`/`bad`/`libav` on `GST_PLUGIN_SYSTEM_PATH_1_0` for MP3/M4A/M4B audiobooks), and runtime GSettings schemas:
 
 ```bash
 # Enter the dev shell
@@ -107,3 +107,6 @@ Run Go commands that compile `main.go` inside `nix-shell` so `pkg-config`, GTK4,
 
 ### `ERR_PNPM_IGNORED_BUILDS` on `pnpm install`
 `frontend/pnpm-workspace.yaml` already approves `esbuild` (`allowBuilds: esbuild: true`). If prompted after adding a new native package, run `pnpm approve-builds`.
+
+### Audiobook `.m4a`/`.m4b` says "not supported by this WebView" on Linux
+WebKitGTK delegates audio decoding to GStreamer. Launch inside `nix-shell` on NixOS (so `gst-plugins-bad` and `gst-libav` are on `GST_PLUGIN_SYSTEM_PATH_1_0`), or install them via [install-linux-deps.sh](../building/install-linux-deps.sh) on Debian/Ubuntu/Fedora/Arch. For NixOS desktop launchers outside `nix-shell`, either run `nix-shell /path/to/shell.nix --run /path/to/dist/libraryos` in the `.desktop` file or expose `gst_all_1.gst-plugins-bad` + `gst_all_1.gst-libav` on `environment.sessionVariables.GST_PLUGIN_SYSTEM_PATH_1_0`.

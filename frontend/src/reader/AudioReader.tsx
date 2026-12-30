@@ -5,16 +5,28 @@ import {
   Play,
   RotateCcw,
   RotateCw,
+  SkipBack,
+  SkipForward,
   Volume2,
   VolumeX,
 } from 'lucide-react'
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import type { FoliateTocItem } from 'foliate-js/view.js'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import * as LibraryService from '../../bindings/libraryos/internal/library/service.js'
 import { formatBadgeClass, formatDuration, placeholderGradient } from '../lib/format'
 import type { Item } from '../types/models'
 import type { ReaderHandle } from './FoliateReader'
 
+export interface AudioChapter {
+  index: number
+  title: string
+  startSec: number
+  endSec: number
+}
+
 interface AudioReaderProps {
   item: Item
+  onTocReady?: (toc: FoliateTocItem[]) => void
   onProgress: (location: string, pct: number) => void
   onError: (message: string) => void
 }
@@ -43,21 +55,43 @@ function writeStoredNumber(key: string, value: number): void {
   }
 }
 
+function fallbackAudioMime(format: string): string {
+  switch (format.toLowerCase()) {
+    case 'mp3':
+      return 'audio/mpeg'
+    case 'm4a':
+    case 'm4b':
+      return 'audio/mp4'
+    default:
+      return 'audio/mpeg'
+  }
+}
+
 /**
- * Offline audiobook player streaming directly from `/local/book/{id}` via HTTP Range requests.
- * Progress is stored in seconds (`progressLoc`) and percentage (`progressPct`).
+ * Offline audiobook player streaming from `/local/book/{id}` via HTTP Range requests,
+ * with automatic Blob URL fallback for WebViews (e.g., WebKitGTK 6.0) whose GStreamer
+ * pipeline rejects custom `wails://` URI schemes on `<audio>`.
+ * Chapters load from `GET /local/audio/{id}/chapters` when available.
  */
 export const AudioReader = forwardRef<ReaderHandle, AudioReaderProps>(
-  function AudioReader({ item, onProgress, onError }, ref) {
+  function AudioReader({ item, onTocReady, onProgress, onError }, ref) {
     const audioRef = useRef<HTMLAudioElement>(null)
     const restoredRef = useRef(false)
     const lastReportRef = useRef(0)
+    const blobFallbackAttemptedRef = useRef(false)
+    const blobUrlRef = useRef<string | null>(null)
+    const abortRef = useRef<AbortController | null>(null)
+    const pendingSeekRef = useRef<number | null>(null)
 
+    const [mediaBaseUrl, setMediaBaseUrl] = useState<string | null>(null)
+    const [audioSrc, setAudioSrc] = useState('')
+    const [buffering, setBuffering] = useState(false)
+    const [statusMessage, setStatusMessage] = useState('')
     const [playing, setPlaying] = useState(false)
-    const [loading, setLoading] = useState(true)
     const [currentTime, setCurrentTime] = useState(0)
     const [duration, setDuration] = useState(0)
     const [showRemaining, setShowRemaining] = useState(true)
+    const [chapters, setChapters] = useState<AudioChapter[]>([])
     const [playbackRate, setPlaybackRate] = useState(() =>
       readStoredNumber(RATE_STORAGE_KEY, 1, 0.5, 3),
     )
@@ -81,16 +115,32 @@ export const AudioReader = forwardRef<ReaderHandle, AudioReaderProps>(
       [onProgress],
     )
 
+    const syncDuration = useCallback(() => {
+      const el = audioRef.current
+      if (!el) return 0
+      const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 0
+      if (dur > 0) setDuration(dur)
+      return dur
+    }, [])
+
     const seekTo = useCallback(
       (targetSeconds: number) => {
         const el = audioRef.current
-        if (!el || !Number.isFinite(el.duration) || el.duration <= 0) return
-        const clamped = Math.max(0, Math.min(el.duration, targetSeconds))
-        el.currentTime = clamped
-        setCurrentTime(clamped)
-        reportProgress(clamped, el.duration, true)
+        if (!el || !Number.isFinite(targetSeconds)) return
+        const dur = syncDuration()
+        const clamped = dur > 0 ? Math.max(0, Math.min(dur, targetSeconds)) : Math.max(0, targetSeconds)
+        pendingSeekRef.current = null
+        el.muted = muted
+        try {
+          el.currentTime = clamped
+          setCurrentTime(clamped)
+          if (dur > 0) reportProgress(clamped, dur, true)
+        } catch {
+          // If metadata isn't ready yet (e.g., mid-switch), apply as soon as playback starts.
+          pendingSeekRef.current = clamped
+        }
       },
-      [reportProgress],
+      [syncDuration, reportProgress, muted],
     )
 
     const skipBy = useCallback(
@@ -104,15 +154,29 @@ export const AudioReader = forwardRef<ReaderHandle, AudioReaderProps>(
 
     const togglePlay = useCallback(() => {
       const el = audioRef.current
-      if (!el) return
+      if (!el || buffering) return
+      setStatusMessage('')
       if (el.paused) {
-        el.play().catch((err) => {
-          onError(err instanceof Error ? err.message : 'Unable to start audio playback')
-        })
+        if (el.readyState === HTMLMediaElement.HAVE_NOTHING) {
+          el.load()
+        }
+        el.play()
+          .then(() => {
+            setPlaying(true)
+          })
+          .catch((err) => {
+            setPlaying(false)
+            setStatusMessage(
+              err instanceof Error
+                ? `Playback failed: ${err.message}`
+                : 'Playback failed to start',
+            )
+          })
       } else {
         el.pause()
+        setPlaying(false)
       }
-    }, [onError])
+    }, [buffering])
 
     useImperativeHandle(ref, () => ({
       prev: () => skipBy(-15),
@@ -122,6 +186,46 @@ export const AudioReader = forwardRef<ReaderHandle, AudioReaderProps>(
         if (Number.isFinite(secs)) seekTo(secs)
       },
     }))
+
+    // Determine active chapter index from current playback time.
+    const currentChapterIdx = useMemo(() => {
+      if (chapters.length === 0) return -1
+      let active = 0
+      for (let i = 0; i < chapters.length; i++) {
+        if (currentTime + 0.25 >= chapters[i].startSec) {
+          active = i
+        } else {
+          break
+        }
+      }
+      return active
+    }, [chapters, currentTime])
+
+    const currentChapter = currentChapterIdx >= 0 ? chapters[currentChapterIdx] : null
+
+    const goToChapter = useCallback(
+      (index: number) => {
+        if (index < 0 || index >= chapters.length) return
+        seekTo(chapters[index].startSec)
+      },
+      [chapters, seekTo],
+    )
+
+    const prevChapter = useCallback(() => {
+      if (currentChapterIdx < 0) return
+      const ch = chapters[currentChapterIdx]
+      // If more than 3s into the chapter, restart it; otherwise jump to previous chapter.
+      if (currentTime - ch.startSec > 3 || currentChapterIdx === 0) {
+        goToChapter(currentChapterIdx)
+      } else {
+        goToChapter(currentChapterIdx - 1)
+      }
+    }, [chapters, currentChapterIdx, currentTime, goToChapter])
+
+    const nextChapter = useCallback(() => {
+      if (currentChapterIdx < 0 || currentChapterIdx >= chapters.length - 1) return
+      goToChapter(currentChapterIdx + 1)
+    }, [chapters.length, currentChapterIdx, goToChapter])
 
     // Apply stored playback rate and volume whenever they change.
     useEffect(() => {
@@ -139,16 +243,102 @@ export const AudioReader = forwardRef<ReaderHandle, AudioReaderProps>(
       writeStoredNumber(VOLUME_STORAGE_KEY, volume)
     }, [volume, muted])
 
-    // Reset state when switching items.
+    // Resolve the loopback HTTP media server URL once so `<audio>` streams via
+    // HTTP/1.1 Range requests instead of WebKitGTK's broken custom `wails://` scheme.
     useEffect(() => {
+      let cancelled = false
+      LibraryService.GetMediaBaseURL()
+        .then((url) => {
+          if (!cancelled) {
+            setMediaBaseUrl((url || '').replace(/\/+$/, ''))
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setMediaBaseUrl('')
+        })
+      return () => {
+        cancelled = true
+      }
+    }, [])
+
+    // Only call load() explicitly for the Blob URL fallback; calling it on loopback HTTP
+    // tears down the playbin pipeline WebKitGTK just started for the new `src` attribute.
+    useEffect(() => {
+      const el = audioRef.current
+      if (!el || !audioSrc.startsWith('blob:')) return
+      el.load()
+    }, [audioSrc])
+
+    // Load chapter markers over the same-origin Wails route (avoids CORS against loopback).
+    useEffect(() => {
+      const controller = new AbortController()
+      setChapters([])
+      onTocReady?.([])
+
+      fetch(`/local/audio/${item.id}/chapters`, { signal: controller.signal })
+        .then(async (res) => {
+          if (!res.ok) return [] as AudioChapter[]
+          const data: unknown = await res.json()
+          if (!Array.isArray(data)) return [] as AudioChapter[]
+          return data
+            .filter(
+              (ch): ch is AudioChapter =>
+                typeof ch === 'object' &&
+                ch !== null &&
+                typeof (ch as AudioChapter).startSec === 'number' &&
+                Number.isFinite((ch as AudioChapter).startSec),
+            )
+            .map((ch, idx) => ({
+              index: typeof ch.index === 'number' ? ch.index : idx + 1,
+              title: typeof ch.title === 'string' && ch.title.trim() ? ch.title.trim() : `Chapter ${idx + 1}`,
+              startSec: Math.max(0, ch.startSec),
+              endSec: typeof ch.endSec === 'number' && Number.isFinite(ch.endSec) ? ch.endSec : 0,
+            }))
+        })
+        .then((list) => {
+          if (controller.signal.aborted) return
+          setChapters(list)
+          onTocReady?.(
+            list.map((ch) => ({
+              label: `${ch.title}  ·  ${formatDuration(ch.startSec)}`,
+              href: String(ch.startSec),
+            })),
+          )
+        })
+        .catch(() => {
+          // Silently ignore when the backend endpoint is not implemented yet.
+        })
+
+      return () => {
+        controller.abort()
+        onTocReady?.([])
+      }
+    }, [item.id, onTocReady])
+
+    // Reset state and point `<audio>` at the loopback HTTP URL once resolved.
+    useEffect(() => {
+      if (mediaBaseUrl === null) return
       restoredRef.current = false
       lastReportRef.current = 0
+      blobFallbackAttemptedRef.current = false
+      pendingSeekRef.current = null
+      setAudioSrc(`${mediaBaseUrl}/local/book/${item.id}`)
+      setBuffering(false)
+      setStatusMessage('')
       setPlaying(false)
-      setLoading(true)
       setCurrentTime(0)
       setDuration(0)
       setSleepSecondsLeft(null)
-    }, [item.id])
+
+      return () => {
+        abortRef.current?.abort()
+        abortRef.current = null
+        if (blobUrlRef.current) {
+          URL.revokeObjectURL(blobUrlRef.current)
+          blobUrlRef.current = null
+        }
+      }
+    }, [item.id, mediaBaseUrl])
 
     // Space toggles play/pause unless focus is inside a form control or button.
     useEffect(() => {
@@ -189,39 +379,124 @@ export const AudioReader = forwardRef<ReaderHandle, AudioReaderProps>(
     const handleLoadedMetadata = () => {
       const el = audioRef.current
       if (!el) return
-      const dur = Number.isFinite(el.duration) ? el.duration : 0
-      setDuration(dur)
+      const dur = syncDuration()
       el.playbackRate = playbackRate
       el.volume = volume
       el.muted = muted
 
+      // Defer restoring saved position until GStreamer's clock is actually ticking
+      // (`currentTime > 0.1` in `onTimeUpdate`). Calling `el.currentTime = target` during
+      // `loadedmetadata` or immediately inside `onPlaying` deadlocks WebKitGTK's playbin.
       if (!restoredRef.current && dur > 0) {
         restoredRef.current = true
         const saved = Number.parseFloat(item.progressLoc)
+        let target = 0
         if (Number.isFinite(saved) && saved > 0 && saved < dur - 1) {
-          el.currentTime = saved
-          setCurrentTime(saved)
+          target = saved
         } else if (item.progressPct > 0 && item.progressPct < 99) {
-          const estimated = (item.progressPct / 100) * dur
-          el.currentTime = estimated
-          setCurrentTime(estimated)
+          target = (item.progressPct / 100) * dur
+        }
+        if (target > 0) {
+          pendingSeekRef.current = target
+          // Suppress the brief 0:00 blip until we jump to the resume position.
+          el.muted = true
+          setCurrentTime(target)
         }
       }
-      setLoading(false)
+      setStatusMessage('')
     }
+
+    const applyPendingSeek = useCallback(() => {
+      const target = pendingSeekRef.current
+      const el = audioRef.current
+      if (target === null || !el) return
+      const dur = syncDuration()
+      if (dur <= 0 || el.seekable.length === 0) return
+      pendingSeekRef.current = null
+      const clamped = Math.max(0, Math.min(dur, target))
+      try {
+        el.currentTime = clamped
+        setCurrentTime(clamped)
+      } catch {
+        // Ignore transient seek failures while pipeline settles.
+      } finally {
+        el.muted = muted
+      }
+    }, [syncDuration, muted])
+
+    const loadViaBlobFallback = useCallback(async () => {
+      abortRef.current?.abort()
+      const controller = new AbortController()
+      abortRef.current = controller
+      setBuffering(true)
+      setPlaying(false)
+      setStatusMessage('Buffering audio for WebView playback...')
+
+      try {
+        const res = await fetch(`/local/book/${item.id}`, {
+          signal: controller.signal,
+        })
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} while loading audio`)
+        }
+        const rawBlob = await res.blob()
+        if (controller.signal.aborted) return
+
+        const mime =
+          rawBlob.type && rawBlob.type !== 'application/octet-stream'
+            ? rawBlob.type
+            : item.mimeType || fallbackAudioMime(item.format)
+        const typedBlob =
+          rawBlob.type === mime ? rawBlob : new Blob([rawBlob], { type: mime })
+
+        if (blobUrlRef.current) {
+          URL.revokeObjectURL(blobUrlRef.current)
+        }
+        const nextUrl = URL.createObjectURL(typedBlob)
+        blobUrlRef.current = nextUrl
+        setBuffering(false)
+        setStatusMessage('')
+        setAudioSrc(nextUrl)
+      } catch (err) {
+        if (controller.signal.aborted) return
+        setBuffering(false)
+        setStatusMessage('')
+        onError(
+          err instanceof Error
+            ? `Failed to buffer audio (${err.message})`
+            : 'Failed to buffer audio',
+        )
+      }
+    }, [item.id, item.format, item.mimeType, onError])
 
     const handleMediaError = () => {
       const el = audioRef.current
       const code = el?.error?.code
+      const detail = el?.error?.message?.trim()
+
+      // WebKitGTK 6.0's GStreamer pipeline often rejects custom `wails://` URI schemes on `<audio>`.
+      // Only fall back to fetch -> Blob URL when not already streaming over loopback HTTP.
+      if (
+        !audioSrc.startsWith('http://') &&
+        !blobFallbackAttemptedRef.current &&
+        (code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED ||
+          code === MediaError.MEDIA_ERR_NETWORK)
+      ) {
+        blobFallbackAttemptedRef.current = true
+        void loadViaBlobFallback()
+        return
+      }
+
       const reason =
         code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED
-          ? `Audio codec or container (.${item.format}) is not supported by this WebView`
+          ? `Audio codec or container (.${item.format}, ${item.mimeType || 'unknown MIME'}) is not supported by this WebView${detail ? ` (${detail})` : ''}`
           : code === MediaError.MEDIA_ERR_DECODE
-            ? 'Audio file appears corrupted or uses an unsupported encoding'
+            ? `Audio file appears corrupted or uses an unsupported encoding${detail ? ` (${detail})` : ''}`
             : code === MediaError.MEDIA_ERR_NETWORK
-              ? 'Failed to stream audio from the local server'
-              : 'Unable to play this audio file'
-      setLoading(false)
+              ? `Failed to stream audio from the local server${detail ? ` (${detail})` : ''}`
+              : detail || 'Unable to play this audio file'
+      setBuffering(false)
+      setStatusMessage('')
       setPlaying(false)
       onError(reason)
     }
@@ -231,26 +506,35 @@ export const AudioReader = forwardRef<ReaderHandle, AudioReaderProps>(
 
     return (
       <div className="relative flex h-full w-full flex-col items-center justify-center overflow-y-auto bg-[#0e141b] px-5 py-8">
-        {/* Hidden native audio element streaming over HTTP Range requests */}
+        {/* Hidden native audio element streaming over loopback HTTP Range requests */}
         <audio
           ref={audioRef}
-          src={`/local/book/${item.id}`}
-          preload="metadata"
+          src={audioSrc || undefined}
+          preload="auto"
           onLoadedMetadata={handleLoadedMetadata}
-          onCanPlay={() => setLoading(false)}
-          onWaiting={() => setLoading(true)}
+          onLoadedData={syncDuration}
+          onDurationChange={syncDuration}
+          onPlay={() => setPlaying(true)}
           onPlaying={() => {
-            setLoading(false)
             setPlaying(true)
+            setStatusMessage('')
           }}
           onPause={() => {
             setPlaying(false)
             const el = audioRef.current
-            if (el) reportProgress(el.currentTime, el.duration, true)
+            if (el && pendingSeekRef.current === null) reportProgress(el.currentTime, el.duration, true)
           }}
           onTimeUpdate={() => {
             const el = audioRef.current
             if (!el) return
+            syncDuration()
+            if (pendingSeekRef.current !== null) {
+              // Wait until GStreamer's clock is demonstrably ticking before seeking.
+              if (!el.paused && el.currentTime > 0.1) {
+                applyPendingSeek()
+              }
+              return
+            }
             setCurrentTime(el.currentTime)
             reportProgress(el.currentTime, el.duration)
           }}
@@ -329,16 +613,34 @@ export const AudioReader = forwardRef<ReaderHandle, AudioReaderProps>(
             <p className="truncate text-sm text-[#9fb2c7]">
               {item.author || 'Unknown author'}
             </p>
+            {currentChapter && (
+              <p className="truncate pt-0.5 text-xs font-medium text-[#cbd6e2]">
+                Ch. {currentChapterIdx + 1}/{chapters.length} · {currentChapter.title}
+              </p>
+            )}
+            {statusMessage && (
+              <p className="pt-1 text-xs font-medium text-[#66c0f4]">
+                {statusMessage}
+              </p>
+            )}
           </div>
 
           {/* Seek bar & time readouts */}
           <div className="w-full space-y-2">
             <div className="relative flex h-5 items-center">
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+              <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-white/15">
                 <div
                   className="h-full rounded-full bg-[var(--steam-accent)] transition-[width] duration-100"
                   style={{ width: `${progressPct}%` }}
                 />
+                {duration > 0 &&
+                  chapters.slice(1).map((ch) => (
+                    <div
+                      key={`${ch.index}-${ch.startSec}`}
+                      className="pointer-events-none absolute top-0 h-full w-px bg-[#0e141b]/80"
+                      style={{ left: `${Math.min(100, (ch.startSec / duration) * 100)}%` }}
+                    />
+                  ))}
               </div>
               <input
                 type="range"
@@ -371,11 +673,24 @@ export const AudioReader = forwardRef<ReaderHandle, AudioReaderProps>(
           </div>
 
           {/* Primary transport controls */}
-          <div className="flex items-center justify-center gap-6 sm:gap-8">
+          <div className="flex items-center justify-center gap-4 sm:gap-6">
+            {chapters.length > 1 && (
+              <button
+                type="button"
+                onClick={prevChapter}
+                disabled={buffering}
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-white/5 text-[#e6edf5] transition hover:border-[var(--steam-accent)] hover:bg-white/10 disabled:opacity-40"
+                title="Previous chapter"
+                aria-label="Previous chapter"
+              >
+                <SkipBack className="h-4.5 w-4.5" />
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => skipBy(-15)}
-              disabled={duration <= 0}
+              disabled={buffering}
               className="relative flex h-12 w-12 items-center justify-center rounded-full border border-white/12 bg-white/5 text-[#e6edf5] transition hover:border-[var(--steam-accent)] hover:bg-white/10 disabled:opacity-40"
               title="Back 15 seconds (Left Arrow)"
               aria-label="Back 15 seconds"
@@ -389,7 +704,7 @@ export const AudioReader = forwardRef<ReaderHandle, AudioReaderProps>(
             <button
               type="button"
               onClick={togglePlay}
-              disabled={loading && duration <= 0}
+              disabled={buffering}
               className="theme-btn-action flex h-16 w-16 items-center justify-center rounded-full shadow-xl transition active:scale-95 disabled:opacity-50"
               title={playing ? 'Pause (Space)' : 'Play (Space)'}
               aria-label={playing ? 'Pause' : 'Play'}
@@ -404,7 +719,7 @@ export const AudioReader = forwardRef<ReaderHandle, AudioReaderProps>(
             <button
               type="button"
               onClick={() => skipBy(30)}
-              disabled={duration <= 0}
+              disabled={buffering}
               className="relative flex h-12 w-12 items-center justify-center rounded-full border border-white/12 bg-white/5 text-[#e6edf5] transition hover:border-[var(--steam-accent)] hover:bg-white/10 disabled:opacity-40"
               title="Forward 30 seconds (Right Arrow)"
               aria-label="Forward 30 seconds"
@@ -414,6 +729,19 @@ export const AudioReader = forwardRef<ReaderHandle, AudioReaderProps>(
                 30s
               </span>
             </button>
+
+            {chapters.length > 1 && (
+              <button
+                type="button"
+                onClick={nextChapter}
+                disabled={buffering || currentChapterIdx >= chapters.length - 1}
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-white/5 text-[#e6edf5] transition hover:border-[var(--steam-accent)] hover:bg-white/10 disabled:opacity-40"
+                title="Next chapter"
+                aria-label="Next chapter"
+              >
+                <SkipForward className="h-4.5 w-4.5" />
+              </button>
+            )}
           </div>
 
           {/* Secondary controls: speed, sleep timer, volume */}

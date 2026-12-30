@@ -18,12 +18,21 @@ pkgs.mkShell {
     gst_all_1.gst-plugins-good
     gst_all_1.gst-plugins-bad
     gst_all_1.gst-libav
+    pipewire
     gsettings-desktop-schemas
     wrapGAppsHook4
   ];
 
   shellHook = ''
     export PATH="$HOME/go/bin:$PATH"
+    export GST_PLUGIN_SYSTEM_PATH_1_0="${pkgs.lib.makeSearchPath "lib/gstreamer-1.0" [
+      pkgs.pipewire
+      pkgs.gst_all_1.gstreamer
+      pkgs.gst_all_1.gst-plugins-base
+      pkgs.gst_all_1.gst-plugins-good
+      pkgs.gst_all_1.gst-plugins-bad
+      pkgs.gst_all_1.gst-libav
+    ]}:''${GST_PLUGIN_SYSTEM_PATH_1_0:-}"
     export PKG_CONFIG_PATH="${pkgs.lib.makeSearchPath "lib/pkgconfig" [
       pkgs.gtk4.dev
       pkgs.webkitgtk_6_0.dev

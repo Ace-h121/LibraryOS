@@ -33,7 +33,7 @@
 
 ### Built-in reading support
 1. Add the format to `BuiltinReadableFormats` in [internal/metadata/extract.go](../internal/metadata/extract.go) — the frontend reads this list directly from `LibraryService.GetCapabilities()`.
-2. Route it to an existing engine (`FOLIATE_FORMATS`, `TEXT_FORMATS`, or `PdfReader`) or add a new component inside `frontend/src/reader/` and mount it from `ReaderShell.tsx`.
+2. Route it to an existing engine (`FOLIATE_FORMATS`, `TEXT_FORMATS`, `PdfReader`, or `AudioReader`) or add a new component inside `frontend/src/reader/` and mount it from `ReaderShell.tsx`.
 
 ---
 
@@ -42,7 +42,7 @@
 The schema is already extensible (`items.format` and `items.metadata_json`) for offline Kiwix archives:
 
 1. Add pure-Go `github.com/stazelabs/gozim` (zero CGo) in a new `internal/metadata/zim.go` extractor to read Title, Description, Creator, Language, entry count, UUID, and embedded icon into `covers/`.
-2. Register `.zim` in `SupportedExtensions` (NOT `BUILTIN_FORMATS`).
+2. Register `.zim` in `SupportedExtensions` (NOT `BuiltinReadableFormats`).
 3. Extend `internal/launcher/launcher.go` to auto-detect `kiwix-desktop` (with a custom path setting in `SettingsView`) and launch `.zim` archives externally.
 4. Show a `Launch in Kiwix` button in `HeroBanner` and `ItemDetailView` when `item.format === 'zim'`.
 

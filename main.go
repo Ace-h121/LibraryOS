@@ -3,6 +3,8 @@ package main
 import (
 	"embed"
 	"log"
+	"net"
+	"net/http"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -42,7 +44,15 @@ func main() {
 	// 3. Create the local media streaming handler (/local/book/{id}, /local/cover/{id},
 	//    /local/avatar, and /local/brand-icon). Only IDs stored in SQLite are resolved to disk paths.
 	mediaHandler := server.NewMediaHandler(conn, appPaths.Covers, appPaths.Avatar)
-
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		log.Fatalf("failed to start local audio listener: %v", err)
+	}
+	defer ln.Close()
+	mediaBaseURL := "http://" + ln.Addr().String()
+	go func() {
+		_ = http.Serve(ln, mediaHandler.Middleware(http.NotFoundHandler()))
+	}()
 	// Declared ahead of time so the dialog hook closures below can reference `app`
 	// once application.New returns.
 	var app *application.App
@@ -77,6 +87,8 @@ func main() {
 			return pickSingleFile(app, "Choose Cover Image", "Images", "*.jpg;*.jpeg;*.png;*.webp;*.gif")
 		},
 	})
+
+	librarySvc.SetMediaBaseURL(mediaBaseURL)
 
 	profileSvc := profile.NewService(conn, appPaths, profile.DialogHooks{
 		PickImage: func() (string, error) {

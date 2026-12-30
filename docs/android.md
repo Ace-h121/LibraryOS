@@ -129,7 +129,7 @@ nix-shell building/shell-android.nix --run ./building/build-android.sh
 
 ## 6. Known Limitations & Future Improvements
 
-- **HTTP Range streaming**: `WailsPathHandler.java` currently buffers full asset responses (`200 OK`) without `206 Partial Content` Range slicing, so very large PDFs use more memory than on desktop.
+- **HTTP Range streaming**: `WailsPathHandler.java` currently buffers full asset responses (`200 OK`) without `206 Partial Content` Range slicing, so very large PDFs and audiobooks use more memory than on desktop.
 - **External launcher**: `launcher.go` needs an Android `ACTION_VIEW` Intent (with `FileProvider`) to open unsupported formats in external reader apps.
 - **Backup sharing**: exported backups are written to `<app_files>/LibraryOS/backups/`; wiring Android's share sheet (`ACTION_SEND`) would make exporting off-device easier.
 - **Reader touch polish**: add pinch-to-zoom / swipe gestures in `PdfReader.tsx` and portrait-tuned card/carousel sizing for small phones.

@@ -130,6 +130,8 @@ if [[ "${MATCH}" == *" debian "* || "${MATCH}" == *" ubuntu "* ]] || command -v 
       PKGS=(build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev xdg-utils)
     fi
   fi
+  # GStreamer plugins enable MP3/M4A/M4B audiobook playback inside WebKitGTK.
+  PKGS+=(gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav)
   # Ensure Node.js 22.13+ (required by pdfjs-dist 5 / vite 6) and npm exist.
   # Distro apt packages are often Node 18/20, so use NodeSource 22.x when missing or too old.
   if [[ "${MODE}" == "dev" ]]; then
@@ -167,6 +169,9 @@ elif [[ "${MATCH}" == *" fedora "* || "${MATCH}" == *" rhel "* ]] || command -v 
       PKGS=(gcc pkgconf-pkg-config gtk4-devel webkitgtk6.0-devel xdg-utils)
     fi
   fi
+  # GStreamer plugins enable audiobook playback inside WebKitGTK.
+  # Note: gstreamer1-libav requires RPM Fusion, so only stock Fedora packages are required here.
+  PKGS+=(gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugins-bad-free)
   # Ensure Node.js 22.13+ (required by pdfjs-dist 5 / vite 6) and npm exist.
   if [[ "${MODE}" == "dev" ]]; then
     if ! has_compatible_node; then
@@ -182,6 +187,7 @@ elif [[ "${MATCH}" == *" fedora "* || "${MATCH}" == *" rhel "* ]] || command -v 
     run_nodesource_setup "https://rpm.nodesource.com/setup_22.x" 0
     run_cmd ${SUDO} dnf install -y nodejs
   fi
+  echo "Tip: for full AAC (.m4a/.m4b) audiobook decoding on Fedora, enable RPM Fusion and install gstreamer1-libav."
 
 elif [[ "${MATCH}" == *" arch "* ]] || command -v pacman >/dev/null 2>&1; then
   echo "Detected Arch Linux family (pacman) — mode=${MODE}, stack=${GTK_VARIANT}"
@@ -198,6 +204,8 @@ elif [[ "${MATCH}" == *" arch "* ]] || command -v pacman >/dev/null 2>&1; then
       PKGS=(base-devel pkgconf gtk4 webkitgtk-6.0 xdg-utils)
     fi
   fi
+  # GStreamer plugins enable MP3/M4A/M4B audiobook playback inside WebKitGTK.
+  PKGS+=(gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav)
   # Arch ships rolling Node.js (22+) and pnpm directly in the official repositories.
   if [[ "${MODE}" == "dev" ]]; then
     if ! has_compatible_node; then
@@ -214,9 +222,9 @@ else
   echo "Unsupported Linux distro (${OS_ID:-unknown})." >&2
   echo "Install these dependencies manually:" >&2
   if [[ "${GTK_VARIANT}" == "gtk3" ]]; then
-    echo "  GTK3, WebKit2GTK 4.1, libsoup3, GLib2, pkg-config, C compiler, xdg-utils, Node.js 22.13+, pnpm" >&2
+    echo "  GTK3, WebKit2GTK 4.1, libsoup3, GLib2, GStreamer (base/good/bad/libav), pkg-config, C compiler, xdg-utils, Node.js 22.13+, pnpm" >&2
   else
-    echo "  GTK4, WebKitGTK 6.0, libsoup3, GLib2, pkg-config, C compiler, xdg-utils, Node.js 22.13+, pnpm" >&2
+    echo "  GTK4, WebKitGTK 6.0, libsoup3, GLib2, GStreamer (base/good/bad/libav), pkg-config, C compiler, xdg-utils, Node.js 22.13+, pnpm" >&2
   fi
   exit 1
 fi

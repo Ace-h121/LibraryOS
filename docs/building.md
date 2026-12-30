@@ -101,9 +101,9 @@ Or install manually:
 | Distro | Build Requirements | Runtime Only (prebuilt binary) |
 | :--- | :--- | :--- |
 | **NixOS** | Provided automatically by `nix-shell` (`shell.nix`) | Run inside `nix-shell` or package via Nix |
-| **Ubuntu 24.04+ / Debian 13+** | `sudo apt install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev xdg-utils curl ca-certificates gnupg`, then Node.js 22 via [NodeSource](https://github.com/nodesource/distributions) (`setup_22.x` + `apt install -y nodejs`) and `sudo npm install -g pnpm` | `sudo apt install libgtk-4-1 libwebkitgtk-6.0-4 libsoup-3.0-0 libglib2.0-0 xdg-utils` |
-| **Fedora 40+** | `sudo dnf install gcc pkgconf-pkg-config gtk4-devel webkitgtk6.0-devel xdg-utils curl ca-certificates`, then Node.js 22 via [NodeSource](https://github.com/nodesource/distributions) (`setup_22.x` + `dnf install -y nodejs`) and `sudo npm install -g pnpm` | `sudo dnf install gtk4 webkitgtk6.0 libsoup3 glib2 xdg-utils` |
-| **Arch Linux** | `sudo pacman -S --needed base-devel pkgconf gtk4 webkitgtk-6.0 xdg-utils nodejs pnpm` | `sudo pacman -S --needed gtk4 webkitgtk-6.0 libsoup3 glib2 xdg-utils` |
+| **Ubuntu 24.04+ / Debian 13+** | `sudo apt install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev xdg-utils gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav curl ca-certificates gnupg`, then Node.js 22 via [NodeSource](https://github.com/nodesource/distributions) (`setup_22.x` + `apt install -y nodejs`) and `sudo npm install -g pnpm` | `sudo apt install libgtk-4-1 libwebkitgtk-6.0-4 libsoup-3.0-0 libglib2.0-0 xdg-utils gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav` |
+| **Fedora 40+** | `sudo dnf install gcc pkgconf-pkg-config gtk4-devel webkitgtk6.0-devel xdg-utils gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugins-bad-free curl ca-certificates`, then Node.js 22 via [NodeSource](https://github.com/nodesource/distributions) (`setup_22.x` + `dnf install -y nodejs`) and `sudo npm install -g pnpm` *(add RPM Fusion `gstreamer1-libav` for full `.m4a`/`.m4b` AAC support)* | `sudo dnf install gtk4 webkitgtk6.0 libsoup3 glib2 xdg-utils gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugins-bad-free` *(add RPM Fusion `gstreamer1-libav` for full AAC)* |
+| **Arch Linux** | `sudo pacman -S --needed base-devel pkgconf gtk4 webkitgtk-6.0 xdg-utils gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav nodejs pnpm` | `sudo pacman -S --needed gtk4 webkitgtk-6.0 libsoup3 glib2 xdg-utils gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav` |
 
 ### Build Command (GTK4 + WebKitGTK 6.0 — default)
 
@@ -291,7 +291,7 @@ On other systems with `ANDROID_HOME` and `ANDROID_NDK_HOME` set:
 > [!NOTE]
 > Current preview limitations on Android:
 > - `Open Externally` and folder watching are not supported yet (use **Import Files**; files are copied into private app storage automatically).
-> - Android's `WailsPathHandler` currently returns full `200 OK` bodies without HTTP Range slicing, so very large PDFs use more memory than on desktop.
+> - Android's `WailsPathHandler` currently returns full `200 OK` bodies without HTTP Range slicing, so very large PDFs and audiobooks use more memory than on desktop.
 
 ---
 

@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -52,6 +53,8 @@ func (m *MediaHandler) Middleware(next http.Handler) http.Handler {
 			m.serveComic(w, r, strings.TrimPrefix(r.URL.Path, "/local/comic/"))
 		case strings.HasPrefix(r.URL.Path, "/local/cover/"):
 			m.serveCover(w, r, strings.TrimPrefix(r.URL.Path, "/local/cover/"))
+		case strings.HasPrefix(r.URL.Path, "/local/audio/"):
+			m.serveAudio(w, r, strings.TrimPrefix(r.URL.Path, "/local/audio/"))
 		case r.URL.Path == "/local/avatar":
 			m.serveQueryAsset(w, r, `SELECT avatar_path FROM profile WHERE id = 1`, m.avatar, "no-cache")
 		case r.URL.Path == "/local/brand-icon":
@@ -96,7 +99,15 @@ func (m *MediaHandler) serveBook(w http.ResponseWriter, r *http.Request, id stri
 		w.Header().Set("Content-Type", mimeType)
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	http.ServeContent(w, r, filepath.Base(filePath), info.ModTime(), f)
+	var reader io.ReadSeeker = f
+	// Hide 1-frame embedded cover-art "vide" tracks on the fly so WebKitGTK/GStreamer
+	// doesn't deadlock seeking on LibriVox/legacy .m4b audiobooks (zero remux, zero disk writes).
+	if mimeType == "audio/mp4" {
+		if patches := findStaticVideoTrackOffsets(f, info.Size()); len(patches) > 0 {
+			reader = &patchedReadSeeker{File: f, patches: patches}
+		}
+	}
+	http.ServeContent(w, r, filepath.Base(filePath), info.ModTime(), reader)
 }
 
 func (m *MediaHandler) serveComic(w http.ResponseWriter, r *http.Request, rest string) {
@@ -203,6 +214,40 @@ func serveConfinedFile(w http.ResponseWriter, r *http.Request, filePath, allowed
 	http.ServeFile(w, r, filePath)
 }
 
+func (m *MediaHandler) serveAudio(w http.ResponseWriter, r *http.Request, rest string) {
+	// Route: GET /local/audio/{id}/chapters
+	id, sub, ok := strings.Cut(rest, "/")
+	if !ok || !isSafeID(id) || sub != "chapters" {
+		http.Error(w, "invalid audio route", http.StatusBadRequest)
+		return
+	}
+
+	var filePath, format string
+	err := m.db.QueryRow(`SELECT file_path, format FROM items WHERE id = ?`, id).Scan(&filePath, &format)
+	if errors.Is(err, sql.ErrNoRows) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		http.Error(w, "database error", http.StatusInternalServerError)
+		return
+	}
+	switch strings.ToLower(format) {
+	case "mp3", "m4a", "m4b":
+	default:
+		http.Error(w, "unsupported audio format", http.StatusBadRequest)
+		return
+	}
+
+	chapters, err := metadata.ListAudioChapters(filePath)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(chapters)
+}
 func isSafeID(id string) bool {
 	if id == "" || len(id) > 64 {
 		return false

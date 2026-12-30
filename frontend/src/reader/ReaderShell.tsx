@@ -257,6 +257,7 @@ export function ReaderShell({
           <AudioReader
             ref={readerRef}
             item={item}
+            onTocReady={setToc}
             onProgress={handleProgress}
             onError={setError}
           />

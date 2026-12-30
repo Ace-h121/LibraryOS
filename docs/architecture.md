@@ -7,20 +7,21 @@ flowchart LR
     subgraph Frontend["frontend/src (React 19 + TS + Tailwind v4)"]
         App["App.tsx (State, Shortcuts, Toast, Drag & Drop)"]
         Views["Views (Home, Library, Collections, Detail, Profile, Settings)"]
-        Reader["Built-in Reader (foliate-js / pdf.js / marked + DOMPurify)"]
+        Reader["Built-in Reader (foliate-js / pdf.js / marked + DOMPurify / HTML5 audio)"]
         API["frontend/bindings/ + @wailsio/runtime"]
     end
 
     subgraph Wails["Wails v3 Host (main.go)"]
         Asset["BundledAssetFileServer (serves frontend/dist)"]
-        MW["internal/server/media.go (/local/book/:id, /local/comic/:id/*, /local/cover/:id, /local/avatar, /local/brand-icon)"]
+        MW["internal/server/media.go (/local/book/:id, /local/comic/:id/*, /local/audio/:id/chapters, /local/cover/:id, /local/avatar, /local/brand-icon)"]
+        Loopback["Loopback HTTP (127.0.0.1:0) for <audio> Range streaming"]
         Bindings["Service Registry (Library, Profile, Settings)"]
     end
 
     subgraph Core["internal/ Go Packages"]
         Lib["library/ (importer, scanner, service)"]
         Prof["profile/ (ratings, reviews, stats, JSON backup)"]
-        Meta["metadata/ (epub, cbz, cbt, cbr, text, partial SHA-256)"]
+        Meta["metadata/ (epub, cbz, cbt, cbr, audio, text, partial SHA-256)"]
         Launch["launcher/ (cross-OS exec.Command)"]
         Set["settings/ (KV store + brand icon)"]
         DB[("SQLite via modernc.org/sqlite")]
@@ -30,6 +31,8 @@ flowchart LR
     App --> API
     API -->|"POST /wails/runtime"| Bindings
     Reader -->|"HTTP Range GET"| MW
+    Reader -->|"Audio HTTP 206 GET"| Loopback
+    Loopback --> MW
     Views -->|"Cover/Avatar GET"| MW
     Bindings --> Lib
     Bindings --> Prof
@@ -50,11 +53,11 @@ flowchart LR
 | :--- | :--- |
 | `internal/paths` | Computes and creates OS-standard data directories (`library.db`, `covers/`, `books/`, `avatars/`) across Linux, macOS, Windows, and Android (via Wails's `HOME` app-files mapping). Accepts an override root for isolated unit tests. |
 | `internal/db` | Opens SQLite in WAL mode (`SetMaxOpenConns(1)` to avoid lock contention), enables foreign keys, runs idempotent schema migrations, and defines shared JSON models. |
-| `internal/metadata` | Pure-Go format detection, `PartialSHA256` hashing (file size + first/last 1 MiB for fast dedupe on huge files), cover/image saving (`SaveManagedImage`), and extractors for `epub`, `cbz`, `cbt`, `cbr` (`rardecode/v2` + ZIP fallback + comic page streaming), `txt`, `md`, and `html`. |
-| `internal/library` | Hybrid importer (`reference` in-place vs `managed` copy into `books/`), recursive folder scanner, missing-file reconciliation, search/filter/sort queries, collections CRUD, and progress saving. |
+| `internal/metadata` | Pure-Go format detection, `PartialSHA256` hashing (file size + first/last 1 MiB for fast dedupe on huge files), cover/image saving (`SaveManagedImage`), and extractors for `epub`, `cbz`, `cbt`, `cbr` (`rardecode/v2` + ZIP fallback + comic page streaming), `mp3`/`m4a`/`m4b` (`audiometa` metadata, artwork & chapter listing), `txt`, `md`, and `html`. |
+| `internal/library` | Hybrid importer (`reference` in-place vs `managed` copy into `books/`), recursive folder scanner, missing-file reconciliation, search/filter/sort queries, collections CRUD, progress saving, backend capability export (`GetCapabilities`), and loopback audio base URL (`GetMediaBaseURL`). |
 | `internal/profile` | Single local profile (`id = 1`), avatar management, review/rating validation (`0.5–5.0` half-stars, max 2,000 chars), stats aggregation, and portable JSON backup export/import. |
 | `internal/launcher` | Cross-OS external file launcher (`xdg-open`, `open`, `rundll32 url.dll,FileProtocolHandler`, or custom binary). Always passes arguments directly to `exec.Command` (no shell interpolation). |
-| `internal/server` | `MediaHandler.Middleware` intercepting `/local/book/{id}`, `/local/comic/{id}/pages`, `/local/comic/{id}/page/{name}`, `/local/cover/{id}`, `/local/avatar`, and `/local/brand-icon`. Streams books via `http.ServeContent` so `pdf.js` can use HTTP Range requests. |
+| `internal/server` | `MediaHandler.Middleware` intercepting `/local/book/{id}`, `/local/comic/{id}/pages`, `/local/comic/{id}/page/{name}`, `/local/audio/{id}/chapters`, `/local/cover/{id}`, `/local/avatar`, and `/local/brand-icon`. Streams books via `http.ServeContent` (with HTTP Range requests) and uses `mp4patch.go` to hide 1-frame embedded cover-art `vide` tracks on the fly during `.m4a`/`.m4b` reads so WebKitGTK/GStreamer seeks cleanly without remuxing. |
 | `internal/settings` | Simple SQLite key-value store for defaults, theme/appearance prefs, custom top-left brand icon management, reader typography prefs, and per-format external reader overrides. |
 
 ### Security Model for `/local/*`
@@ -87,7 +90,7 @@ LibraryOS uses the official Wails v3 workflow:
   - `tarLoader.ts` — lightweight browser-side POSIX/USTAR `.tar` loader used to feed `.cbt` archives to `foliate-js`'s comic reader.
   - `PdfReader.tsx` — wraps `pdfjs-dist` with a locally bundled worker (`?url` import) and lazy page-1 cover thumbnail generation.
   - `TextReader.tsx` — renders `txt`, `md` (`marked`), and `html` sanitized via `DOMPurify`.
-  - `AudioReader.tsx` — streams `mp3`, `m4a`, and `m4b` audiobooks over `/local/book/{id}` HTTP Range requests with skip ±15s/30s, speed selector, sleep timer, and saved playback position.
+  - `AudioReader.tsx` — streams `mp3`, `m4a`, and `m4b` audiobooks over the loopback `127.0.0.1:0` HTTP URL from `LibraryService.GetMediaBaseURL()` (with Blob URL fallback for custom-scheme WebViews), chapter skipping/ticks & TOC drawer via `/local/audio/{id}/chapters`, skip ±15s/30s, speed selector, sleep timer, clock-gated resume seek, and saved playback position.
 
 ---
 

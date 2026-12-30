@@ -51,7 +51,7 @@ sequenceDiagram
         opt copyToManaged == true
             Imp->>DB: Copy into AppData/books/{id8}-{safeName}
         end
-        Imp->>Meta: Extract(targetPath) (EPUB / CBZ / TXT / MD / HTML)
+        Imp->>Meta: Extract(targetPath) (EPUB / CBZ / CBT / CBR / Audio / TXT / MD / HTML)
         opt Cover found
             Imp->>DB: SaveManagedImage -> AppData/covers/{id}.{ext}
         end
@@ -68,7 +68,7 @@ sequenceDiagram
     participant User
     participant App as App.tsx
     participant Shell as ReaderShell.tsx
-    participant Engine as Foliate / PDF / Text Reader
+    participant Engine as Foliate / PDF / Text / Audio Reader
     participant MW as server/media.go
     participant Go as library.Service
 
@@ -93,7 +93,7 @@ All backend code lives in small, single-purpose Go packages. None of the `intern
 ### `main.go` — App Wiring & Entry Point
 | Function | Location | What it does |
 | :--- | :--- | :--- |
-| `main()` | `main.go` | Resolves data dirs, opens SQLite, constructs `MediaHandler` and the three Wails-bound services (`settings`, `library`, `profile`), enables `BundledAssetFileServer` (serving `frontend/dist`), creates the dark window, and handles `WindowFilesDropped`. |
+| `main()` | `main.go` | Resolves data dirs, opens SQLite, constructs `MediaHandler`, starts a loopback-only `127.0.0.1:0` HTTP listener for `<audio>` Range streaming (registered via `librarySvc.SetMediaBaseURL`), wires the three Wails-bound services (`settings`, `library`, `profile`), enables `BundledAssetFileServer` (serving `frontend/dist`), creates the dark window, and handles `WindowFilesDropped`. |
 | `pickSingleFile(...)` | `main.go` | Shared helper wrapping `app.Dialog.OpenFile()` for single-file pickers (brand icon, book cover, avatar, backup import). |
 
 ### `internal/paths` — Cross-OS Data Directories
@@ -114,7 +114,8 @@ All backend code lives in small, single-purpose Go packages. None of the `intern
 | Function | File | What it does |
 | :--- | :--- | :--- |
 | `DetectFormat(path)` | `extract.go` | Maps file extensions (including `.fb2.zip`) to normalized format strings and MIME types. |
-| `Extract(path)` | `extract.go` | Dispatches to `extractEPUB`, `extractCBZ`, `extractCBT`, `extractCBR`, or `extractText`; falls back gracefully to `TitleFromFilename` so corrupted/minimal metadata never blocks import. |
+| `Extract(path)` | `extract.go` | Dispatches to `extractEPUB`, `extractCBZ`, `extractCBT`, `extractCBR`, `ExtractAudio`, or `extractText`; falls back gracefully to `TitleFromFilename` so corrupted/minimal metadata never blocks import. |
+| `BuiltinFormats()` / `SupportedFormats()` / `SupportedFileFilterPattern()` | `extract.go` | Single-source-of-truth helpers feeding `main.go`'s OS file picker filter and `LibraryService.GetCapabilities()`. |
 | `TitleFromFilename(path)` | `extract.go` | Strips extensions and replaces `_`/`.` separators with spaces for clean fallback titles. |
 | `SortTitle(title)` | `extract.go` | Lowercases and strips leading English articles (`the`, `a`, `an`) for natural alphabetical sorting. |
 | `SaveCover(coversDir, id, data, ext)` | `extract.go` | Thin wrapper around `SaveManagedImage` for new item covers. |
@@ -126,6 +127,8 @@ All backend code lives in small, single-purpose Go packages. None of the `intern
 | `extractCBZ(filePath)` | `cbz.go` | Counts non-hidden image entries inside a ZIP comic archive and extracts the first alphabetically sorted image as the cover. |
 | `extractCBT(filePath)` | `cbt.go` | Streams a `.tar` comic archive via `archive/tar`, counting regular image entries and extracting the first alphabetically sorted image as the cover. |
 | `extractCBR(filePath)` / `ListCBRPages` / `ReadCBRPage` | `cbr.go` | Extracts covers, lists pages, and streams individual page images from `.cbr` archives via `github.com/nwaples/rardecode/v2` with automatic ZIP-magic (`PK\x03\x04`) fallback for misnamed `.cbz` files and lowercase extension normalization for `foliate-js`. |
+| `ExtractAudio(filePath)` | `audio.go` | Reads tags, embedded artwork (guarded when empty, preserving tags/chapters if artwork extraction fails), and chapter markers from `.mp3`, `.m4a`, and `.m4b` via `github.com/simonhull/audiometa`. |
+| `ListAudioChapters(filepath)` | `chapterHelper.go` | Returns chapter markers (`index`, `title`, `startSec`, `endSec`) in playback order without loading artwork, served over `/local/audio/{id}/chapters`. |
 | `extractText(filePath, format)` | `text.go` | Reads the first 64 KiB to extract `<title>` (HTML) or the first `# Heading` (Markdown). |
 
 ### `internal/library` — Importing, Scanning, Queries & Bookshelves
@@ -135,6 +138,8 @@ All backend code lives in small, single-purpose Go packages. None of the `intern
 | `copyIntoManaged(...)` | `importer.go` | Sanitizes the filename, prefixes with the first 8 chars of the UUID to prevent collisions, and streams the copy safely. |
 | `ScanFolder(...)` | `scanner.go` | Recursively walks a folder (skipping hidden dotfiles/dirs) and imports supported book formats in-place. |
 | `ReconcileMissing(conn)` | `scanner.go` | Checks `os.Stat` on every indexed item, updates the `missing` flag, and verifies `rows.Err()`. |
+| `GetCapabilities()` | `service.go` | Returns backend-owned format lists, status order (`db.StatusOrder`), and `db.MaxReviewLength` as a single source of truth for the frontend. |
+| `SetMediaBaseURL(url)` / `GetMediaBaseURL()` | `service.go` | Stores and returns the loopback `http://127.0.0.1:<port>` base URL used by `AudioReader.tsx` for reliable HTTP `206` audio streaming on WebKitGTK. |
 | `ListItems(q)` | `service.go` | Builds filtered/sorted SQL query (safe `switch` allowlist for sort columns, parameterized `LIMIT`/`OFFSET`) using shared `itemSelectColumns`, then attaches `collectionIds` in one batch query. |
 | `GetItem(id)` | `service.go` | Fetches a single item row and its assigned `collectionIds`. |
 | `PickAndImportFiles` / `ImportFiles` | `service.go` | Prompts native multi-file dialog and imports the batch, tallying added/skipped/errors. |
@@ -167,7 +172,8 @@ All backend code lives in small, single-purpose Go packages. None of the `intern
 | `settings.GetAll` / `Get` / `Set` / `SetMany` | `settings/service.go` | SQLite key-value preference store (used for theme colors, brand icon, card density, reader prefs, and external app overrides). |
 | `settings.PickAndSetBrandIcon` / `SetBrandIconFromPath` / `ClearBrandIcon` | `settings/service.go` | Manages the custom top-left brand icon file via `metadata.SaveManagedImage`, busts image caches via `ui_brand_icon_updated`, and cleans up stale files. |
 | `launcher.OpenExternal(filePath, customApp)` | `launcher/launcher.go` | Cross-OS launcher using `exec.Command` directly (no shell): custom binary if set, else `xdg-open` / `open` / `rundll32`. |
-| `server.MediaHandler.Middleware` | `server/media.go` | Intercepts `GET`/`HEAD` requests under `/local/*` (rejects others with `405`). Dispatches to `serveBook` (`http.ServeContent` w/ Range support), `serveComic` (`/local/comic/{id}/pages` & `/local/comic/{id}/page/{name}`), `serveCover`, and `serveQueryAsset` (avatar + brand icon). |
+| `server.MediaHandler.Middleware` | `server/media.go` | Intercepts `GET`/`HEAD` requests under `/local/*` (rejects others with `405`). Dispatches to `serveBook` (`http.ServeContent` w/ Range support + `mp4patch.go`), `serveComic` (`/local/comic/{id}/pages` & `/local/comic/{id}/page/{name}`), `serveAudio` (`/local/audio/{id}/chapters`), `serveCover`, and `serveQueryAsset` (avatar + brand icon). |
+| `findStaticVideoTrackOffsets` / `patchedReadSeeker` | `server/mp4patch.go` | Scans `moov` → `trak` boxes in memory on `audio/mp4` files and patches 4-byte `"trak"` tags to `"free"` on the fly for static 1-frame cover-art `vide` tracks (`stsz <= 1`), keeping file offsets & HTTP `206` Range requests intact with zero disk writes. |
 | `serveConfinedFile` / `isSafeID` / `isWithinDir` | `server/media.go` | Security guards ensuring only safe alphanumeric IDs are queried and served files stay strictly inside their allowed directory (rejects `..` and `.`). |
 
 ---
@@ -240,7 +246,7 @@ flowchart TD
 | EPUB dark mode CSS, iframe arrow-key forwarding, or CBT/CBR loading | `frontend/src/reader/FoliateReader.tsx` + `tarLoader.ts` |
 | PDF zoom, page jump, or page-1 cover thumbnail generation | `frontend/src/reader/PdfReader.tsx` |
 | Markdown / plain text / HTML reading & sanitization | `frontend/src/reader/TextReader.tsx` |
-| Audiobook playback, seek bar, speed & sleep timer | `frontend/src/reader/AudioReader.tsx` |
+| Audiobook playback, chapters, seek bar, speed & sleep timer | `frontend/src/reader/AudioReader.tsx` + `internal/server/mp4patch.go` |
 
 ### Three Tricky Frontend Details Worth Knowing
 

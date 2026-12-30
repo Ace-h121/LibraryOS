@@ -70,7 +70,7 @@ Scaffolded from Wails `v3.2.0`'s `internal/commands/build_assets/android` templa
 
 | File | Change | Why it's needed |
 | :--- | :--- | :--- |
-| [building/android/app/build.gradle](../building/android/app/build.gradle) | Set `applicationId = "dev.libraryos.app"` and `versionName = "0.1.0"`. Kept `namespace = 'com.wails.app'`. | Unique app ID on devices while matching Wails v3's hardcoded JNI export names (`Java_com_wails_app_WailsBridge_*`). |
+| [building/android/app/build.gradle](../building/android/app/build.gradle) | Set `applicationId = "dev.libraryos.app"` and `versionName = "1.0.0"`. Kept `namespace = 'com.wails.app'`. | Unique app ID on devices while matching Wails v3's hardcoded JNI export names (`Java_com_wails_app_WailsBridge_*`). |
 | [strings.xml](../building/android/app/src/main/res/values/strings.xml) | Set `app_name` to `LibraryOS`. | Displays the real app name in Android's launcher and recents. |
 | [colors.xml](../building/android/app/src/main/res/values/colors.xml) | Set SteamOS Classic colors (`#0E141B`, `#66C0F4`, `#1A9FFF`). | Matches status bar, navigation bar, and startup window background to the dark UI. |
 | `app/src/main/res/mipmap-*/ic_launcher*.png` | Replaced template icons with resized versions (`48`, `72`, `96`, `144`, `192` px) of [winres/icon.png](../winres/icon.png). | Consistent app icon across Android and Windows. |

@@ -41,9 +41,13 @@ func main() {
 	}
 	defer conn.Close()
 
-	// 3. Create the local media streaming handler (/local/book/{id}, /local/cover/{id},
-	//    /local/avatar, and /local/brand-icon). Only IDs stored in SQLite are resolved to disk paths.
+	// 3. Create the local media streaming handler (/local/book/{id}, /local/comic/{id}/*,
+	//    /local/audio/{id}/chapters, /local/cover/{id}, /local/avatar, and /local/brand-icon).
+	//    Only IDs stored in SQLite are resolved to disk paths.
 	mediaHandler := server.NewMediaHandler(conn, appPaths.Covers, appPaths.Avatar)
+
+	// Start a loopback-only HTTP server so WebKitGTK's <audio> streams via HTTP/1.1 Range
+	// requests instead of failing on custom `wails://` URLs.
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		log.Fatalf("failed to start local audio listener: %v", err)
@@ -53,6 +57,7 @@ func main() {
 	go func() {
 		_ = http.Serve(ln, mediaHandler.Middleware(http.NotFoundHandler()))
 	}()
+
 	// Declared ahead of time so the dialog hook closures below can reference `app`
 	// once application.New returns.
 	var app *application.App

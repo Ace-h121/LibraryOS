@@ -104,7 +104,7 @@ func (m *MediaHandler) serveBook(w http.ResponseWriter, r *http.Request, id stri
 	// doesn't deadlock seeking on LibriVox/legacy .m4b audiobooks (zero remux, zero disk writes).
 	if mimeType == "audio/mp4" {
 		if patches := findStaticVideoTrackOffsets(f, info.Size()); len(patches) > 0 {
-			reader = &patchedReadSeeker{File: f, patches: patches}
+			reader = &patchedReadSeeker{file: f, patches: patches}
 		}
 	}
 

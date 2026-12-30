@@ -176,17 +176,25 @@ func isStaticVideoTrack(buf []byte, start, end int) bool {
 // patches with "free" during reads. File size and all byte offsets stay identical, so
 // HTTP 206 Range requests work untouched while WebKitGTK/GStreamer skips static cover
 // art that otherwise deadlocks seeking.
+//
+// `file` is intentionally a named field (NOT embedded) so (*os.File).WriteTo is not
+// promoted — otherwise http.ServeContent's io.CopyN uses sendfile(2) on real TCP
+// connections and completely bypasses Read().
 type patchedReadSeeker struct {
-	*os.File
+	file    *os.File
 	patches []int64
 }
 
+func (p *patchedReadSeeker) Seek(offset int64, whence int) (int64, error) {
+	return p.file.Seek(offset, whence)
+}
+
 func (p *patchedReadSeeker) Read(buf []byte) (int, error) {
-	pos, err := p.File.Seek(0, io.SeekCurrent)
+	pos, err := p.file.Seek(0, io.SeekCurrent)
 	if err != nil {
 		return 0, err
 	}
-	n, readErr := p.File.Read(buf)
+	n, readErr := p.file.Read(buf)
 	end := pos + int64(n)
 	const freeTag = "free"
 	// Patch byte-by-byte so arbitrary Read() boundaries or HTTP Range slices

@@ -78,7 +78,7 @@ func TestFindStaticVideoTrackOffsetsAndPatchedReads(t *testing.T) {
 	}
 
 	// Read 3 bytes at a time so reads split right across the 4-byte "trak" / "covr" tags.
-	pr := &patchedReadSeeker{File: f, patches: patches}
+	pr := &patchedReadSeeker{file: f, patches: patches}
 	var got bytes.Buffer
 	chunk := make([]byte, 3)
 	for {
@@ -154,5 +154,22 @@ func TestMediaHandlerRangePatchesStaticVideoTrack(t *testing.T) {
 	}
 	if body := rec.Body.String(); body != "ree" {
 		t.Fatalf("expected patched range bytes %q, got %q", "ree", body)
+	}
+
+	// Verify over a real TCP connection (httptest.NewServer) where net/http uses ReaderFrom/sendfile
+	// if WriteTo were promoted from *os.File.
+	ts := httptest.NewServer(handler)
+	defer ts.Close()
+	resp, err := http.Get(ts.URL + "/local/book/" + imp.ItemIDs[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	fullBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(fullBody[patchOff : patchOff+4]); got != "free" {
+		t.Fatalf("expected patched tag over real TCP to be %q, got %q", "free", got)
 	}
 }

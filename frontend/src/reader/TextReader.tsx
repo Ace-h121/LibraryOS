@@ -111,9 +111,11 @@ export const TextReader = forwardRef<ReaderHandle, TextReaderProps>(
 
     const theme = THEME_STYLES[prefs.theme]
     const fontFamily =
-      prefs.fontFamily === 'serif'
-        ? 'Georgia, "Liberation Serif", serif'
-        : 'system-ui, -apple-system, sans-serif'
+      prefs.fontFamily === 'dyslexic'
+        ? '"OpenDyslexic", system-ui, sans-serif'
+        : prefs.fontFamily === 'serif'
+          ? 'Georgia, "Liberation Serif", serif'
+          : 'system-ui, -apple-system, sans-serif'
 
     return (
       <div

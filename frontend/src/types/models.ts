@@ -36,9 +36,11 @@ export type AppView =
 
 export type ReaderTheme = 'dark' | 'sepia' | 'light'
 
+export type ReaderFontFamily = 'serif' | 'sans' | 'dyslexic'
+
 export interface ReaderPrefs {
   theme: ReaderTheme
   fontSize: number
   lineHeight: number
-  fontFamily: 'serif' | 'sans'
+  fontFamily: ReaderFontFamily
 }

@@ -45,12 +45,18 @@ func TestFindStaticVideoTrackOffsetsAndPatchedReads(t *testing.T) {
 	staticVideTrak := makeTrak("vide", 1)
 	realVideTrak := makeTrak("vide", 240)
 	textTrak := makeTrak("text", 12)
+	covrAtom := makeBox("covr", makeBox("data", []byte("\x00\x00\x00\x0e\x00\x00\x00\x00fake-png")))
+	ilst := makeBox("ilst", covrAtom)
+	// `meta` is a FullBox (4-byte version/flags before child boxes).
+	meta := makeBox("meta", append([]byte{0, 0, 0, 0}, ilst...))
+	udta := makeBox("udta", meta)
 
 	var moovPayload []byte
 	moovPayload = append(moovPayload, sounTrak...)
 	moovPayload = append(moovPayload, staticVideTrak...)
 	moovPayload = append(moovPayload, realVideTrak...)
 	moovPayload = append(moovPayload, textTrak...)
+	moovPayload = append(moovPayload, udta...)
 	moov := makeBox("moov", moovPayload)
 	raw := append(append([]byte{}, ftyp...), moov...)
 
@@ -64,13 +70,14 @@ func TestFindStaticVideoTrackOffsetsAndPatchedReads(t *testing.T) {
 	}
 	defer f.Close()
 
-	wantOff := int64(len(ftyp) + 8 + len(sounTrak) + 4)
+	wantTrakOff := int64(len(ftyp) + 8 + len(sounTrak) + 4)
+	wantCovrOff := int64(len(ftyp) + 8 + len(sounTrak) + len(staticVideTrak) + len(realVideTrak) + len(textTrak) + 8 + 8 + 4 + 8 + 4)
 	patches := findStaticVideoTrackOffsets(f, int64(len(raw)))
-	if len(patches) != 1 || patches[0] != wantOff {
-		t.Fatalf("got patches %v, want [%d]", patches, wantOff)
+	if len(patches) != 2 || patches[0] != wantTrakOff || patches[1] != wantCovrOff {
+		t.Fatalf("got patches %v, want [%d %d]", patches, wantTrakOff, wantCovrOff)
 	}
 
-	// Read 3 bytes at a time so reads split right across the 4-byte "trak" tag.
+	// Read 3 bytes at a time so reads split right across the 4-byte "trak" / "covr" tags.
 	pr := &patchedReadSeeker{File: f, patches: patches}
 	var got bytes.Buffer
 	chunk := make([]byte, 3)
@@ -88,7 +95,8 @@ func TestFindStaticVideoTrackOffsetsAndPatchedReads(t *testing.T) {
 	}
 
 	want := append([]byte{}, raw...)
-	copy(want[wantOff:wantOff+4], "free")
+	copy(want[wantTrakOff:wantTrakOff+4], "free")
+	copy(want[wantCovrOff:wantCovrOff+4], "free")
 	if !bytes.Equal(got.Bytes(), want) {
 		t.Fatalf("patched stream mismatch:\n  got  %q\n  want %q", got.Bytes(), want)
 	}
@@ -98,8 +106,11 @@ func TestFindStaticVideoTrackOffsetsAndPatchedReads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(onDisk[wantOff:wantOff+4]) != "trak" {
-		t.Fatalf("expected original file on disk to stay unmodified, got %q", string(onDisk[wantOff:wantOff+4]))
+	if string(onDisk[wantTrakOff:wantTrakOff+4]) != "trak" {
+		t.Fatalf("expected original trak on disk to stay unmodified, got %q", string(onDisk[wantTrakOff:wantTrakOff+4]))
+	}
+	if string(onDisk[wantCovrOff:wantCovrOff+4]) != "covr" {
+		t.Fatalf("expected original covr on disk to stay unmodified, got %q", string(onDisk[wantCovrOff:wantCovrOff+4]))
 	}
 }
 

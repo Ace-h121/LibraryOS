@@ -259,7 +259,10 @@ export default function App() {
     theme: ((settings.reader_theme as ReaderTheme) || 'dark') as ReaderTheme,
     fontSize: Number.parseInt(settings.reader_font_size || '18', 10) || 18,
     lineHeight: Number.parseFloat(settings.reader_line_height || '1.65') || 1.65,
-    fontFamily: settings.reader_font_family === 'sans' ? 'sans' : 'serif',
+    fontFamily:
+      settings.reader_font_family === 'sans' || settings.reader_font_family === 'dyslexic'
+        ? settings.reader_font_family
+        : 'serif',
   }
 
   const updateReaderPrefs = async (next: ReaderPrefs) => {

@@ -107,6 +107,7 @@ func (m *MediaHandler) serveBook(w http.ResponseWriter, r *http.Request, id stri
 			reader = &patchedReadSeeker{File: f, patches: patches}
 		}
 	}
+
 	http.ServeContent(w, r, filepath.Base(filePath), info.ModTime(), reader)
 }
 

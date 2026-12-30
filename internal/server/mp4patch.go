@@ -8,8 +8,18 @@ import (
 
 const maxMoovBytes = 32 << 20 // 32 MiB safety cap so malformed headers cannot exhaust memory.
 
-// findStaticVideoTrackOffsets locates the 4-byte "trak" type fields (as file offsets)
-// for any video track with <= 1 sample (embedded cover art) inside an MP4/M4B file.
+// findStaticVideoTrackOffsets locates the 4-byte box type fields (as file offsets)
+// that should be rewritten to "free" on the fly when streaming MP4/M4B audio:
+//   - any `moov/trak` whose direct `mdia/hdlr` is "vide" with <= 1 sample
+//   - any `moov/udta/meta/ilst/covr` embedded artwork atom (qtdemux exposes PNG
+//     `covr` atoms as a framerate-less video pad that deadlocks WebKitGTK seeking)
+//
+// In MP4 (ISO/IEC 14496-12), files are trees of boxes with this header:
+//   [4 bytes: big-endian size][4 bytes: ASCII type][...payload...]
+// Replacing a box's type with "free" turns it into spec-defined padding without
+// changing any box size or file offset (so audio/chapter pointers and HTTP 206
+// Range requests stay valid, and the original file on disk is never modified).
+//
 // It uses ReadAt so the caller's seek offset on f is unchanged.
 func findStaticVideoTrackOffsets(f *os.File, fileSize int64) []int64 {
 	var hdr [16]byte
@@ -19,6 +29,8 @@ func findStaticVideoTrackOffsets(f *os.File, fileSize int64) []int64 {
 		}
 		boxSize, boxHdr := int64(binary.BigEndian.Uint32(hdr[:4])), int64(8)
 		boxType := string(hdr[4:8])
+		// Per MP4 spec: size == 1 signals a 64-bit extended size in bytes 8..15;
+		// size == 0 means the box extends to the end of the file.
 		if boxSize == 1 {
 			if pos+16 > fileSize {
 				return nil
@@ -38,6 +50,7 @@ func findStaticVideoTrackOffsets(f *os.File, fileSize int64) []int64 {
 		if boxSize < boxHdr || pos+boxSize > fileSize {
 			return nil
 		}
+		// Only read `moov` (the file's metadata tree); skip large boxes like `mdat` (audio bytes).
 		if boxType == "moov" {
 			payloadSize := boxSize - boxHdr
 			if payloadSize <= 0 || payloadSize > maxMoovBytes {
@@ -81,20 +94,48 @@ func forEachBox(buf []byte, start, end int, fn func(typ string, boxStart, hdrLen
 	}
 }
 
+// scanMoov inspects direct children of `moov` (whose payload starts at file offset moovBase)
+// and collects file offsets of any 4-byte box tags we want to hide as "free".
 func scanMoov(moov []byte, moovBase int64) []int64 {
 	var offsets []int64
 	forEachBox(moov, 0, len(moov), func(typ string, boxStart, hdrLen, boxEnd int) {
-		if typ != "trak" {
-			return
-		}
-		if isStaticVideoTrack(moov, boxStart+hdrLen, boxEnd) {
-			// The 4-byte "trak" tag is always at boxStart+4 (even for 64-bit extended boxes).
-			offsets = append(offsets, moovBase+int64(boxStart)+4)
+		switch typ {
+		case "trak":
+			if isStaticVideoTrack(moov, boxStart+hdrLen, boxEnd) {
+				// The 4-byte "trak" tag is always at boxStart+4 (even for 64-bit extended boxes).
+				offsets = append(offsets, moovBase+int64(boxStart)+4)
+			}
+		case "udta":
+			offsets = append(offsets, findCoverArtOffsets(moov, boxStart+hdrLen, boxEnd, moovBase)...)
 		}
 	})
 	return offsets
 }
 
+// findCoverArtOffsets walks `udta -> meta -> ilst -> covr` to locate embedded iTunes cover art tags.
+func findCoverArtOffsets(buf []byte, start, end int, moovBase int64) []int64 {
+	var offsets []int64
+	forEachBox(buf, start, end, func(typ string, s, h, e int) {
+		if typ != "meta" || s+h+4 > e {
+			return
+		}
+		// `meta` is a FullBox: 4 bytes of version/flags precede its child boxes.
+		forEachBox(buf, s+h+4, e, func(typ string, s2, h2, e2 int) {
+			if typ != "ilst" {
+				return
+			}
+			forEachBox(buf, s2+h2, e2, func(typ string, s3, _, _ int) {
+				if typ == "covr" {
+					offsets = append(offsets, moovBase+int64(s3)+4)
+				}
+			})
+		})
+	})
+	return offsets
+}
+
+// isStaticVideoTrack returns true only for a `trak` whose direct `mdia/hdlr` is "vide"
+// and whose sample table (`stsz`) has <= 1 sample — i.e., a still cover image, not real video.
 func isStaticVideoTrack(buf []byte, start, end int) bool {
 	var handler string
 	var hasSTSZ bool
@@ -131,10 +172,10 @@ func isStaticVideoTrack(buf []byte, start, end int) bool {
 	return handler == "vide" && hasSTSZ && sampleCount <= 1
 }
 
-// patchedReadSeeker wraps *os.File and replaces 4-byte "trak" tags at patches with "free"
-// during reads. File size and all byte offsets stay identical, so HTTP 206 Range requests
-// work untouched while WebKitGTK/GStreamer skips 1-frame embedded cover-art video tracks
-// that otherwise deadlock seeking.
+// patchedReadSeeker wraps *os.File and replaces 4-byte box tags ("trak" or "covr") at
+// patches with "free" during reads. File size and all byte offsets stay identical, so
+// HTTP 206 Range requests work untouched while WebKitGTK/GStreamer skips static cover
+// art that otherwise deadlocks seeking.
 type patchedReadSeeker struct {
 	*os.File
 	patches []int64
@@ -148,6 +189,8 @@ func (p *patchedReadSeeker) Read(buf []byte) (int, error) {
 	n, readErr := p.File.Read(buf)
 	end := pos + int64(n)
 	const freeTag = "free"
+	// Patch byte-by-byte so arbitrary Read() boundaries or HTTP Range slices
+	// that split right across a 4-byte tag still get rewritten accurately.
 	for _, off := range p.patches {
 		for i := int64(0); i < 4; i++ {
 			if off+i >= pos && off+i < end {

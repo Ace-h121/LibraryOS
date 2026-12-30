@@ -366,20 +366,25 @@ export function ReaderShell({
                   <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#93a4b8]">
                     Font Family
                   </p>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {(['serif', 'sans'] as const).map((ff) => (
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(['serif', 'sans', 'dyslexic'] as const).map((ff) => (
                       <button
                         key={ff}
                         onClick={() =>
                           onUpdatePrefs({ ...prefs, fontFamily: ff })
                         }
-                        className={`rounded-lg border py-1.5 text-xs font-medium capitalize transition ${
+                        style={
+                          ff === 'dyslexic'
+                            ? { fontFamily: '"OpenDyslexic", system-ui, sans-serif' }
+                            : undefined
+                        }
+                        className={`rounded-lg border py-1.5 text-xs font-medium transition ${
                           prefs.fontFamily === ff
                             ? 'border-[#66c0f4] bg-[#66c0f4]/20 text-white'
                             : 'border-white/10 bg-[#0e141b] text-[#93a4b8] hover:text-white'
                         }`}
                       >
-                        {ff === 'serif' ? 'Serif' : 'Sans-serif'}
+                        {ff === 'serif' ? 'Serif' : ff === 'sans' ? 'Sans' : 'Dyslexic'}
                       </button>
                     ))}
                   </div>

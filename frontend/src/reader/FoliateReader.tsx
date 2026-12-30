@@ -1,5 +1,11 @@
 import { useEffect, useImperativeHandle, useRef, useState, forwardRef } from 'react'
 import type { FoliateTocItem, FoliateViewElement } from 'foliate-js/view.js'
+// Inline woff2 as data URIs so OpenDyslexic works inside foliate-js's isolated
+// blob: iframes without CORS issues on WebKitGTK / WebView2 / Android.
+import openDyslexic400 from '@fontsource/opendyslexic/files/opendyslexic-latin-400-normal.woff2?inline'
+import openDyslexic400Italic from '@fontsource/opendyslexic/files/opendyslexic-latin-400-italic.woff2?inline'
+import openDyslexic700 from '@fontsource/opendyslexic/files/opendyslexic-latin-700-normal.woff2?inline'
+import openDyslexic700Italic from '@fontsource/opendyslexic/files/opendyslexic-latin-700-italic.woff2?inline'
 import { basename } from '../lib/format'
 import type { Item, ReaderPrefs } from '../types/models'
 import { makeTarLoader } from './tarLoader'
@@ -67,13 +73,51 @@ const THEME_CSS: Record<ReaderPrefs['theme'], ThemePalette> = {
 function buildBookCSS(prefs: ReaderPrefs): string {
   const t = THEME_CSS[prefs.theme]
   const font =
-    prefs.fontFamily === 'serif'
-      ? 'Georgia, "Liberation Serif", "Times New Roman", serif'
-      : 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+    prefs.fontFamily === 'dyslexic'
+      ? '"OpenDyslexic", system-ui, -apple-system, sans-serif'
+      : prefs.fontFamily === 'serif'
+        ? 'Georgia, "Liberation Serif", "Times New Roman", serif'
+        : 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+
+  const dyslexicRules =
+    prefs.fontFamily === 'dyslexic'
+      ? `
+    @font-face {
+      font-family: "OpenDyslexic";
+      font-style: normal;
+      font-weight: 400;
+      src: url("${openDyslexic400}") format("woff2");
+    }
+    @font-face {
+      font-family: "OpenDyslexic";
+      font-style: italic;
+      font-weight: 400;
+      src: url("${openDyslexic400Italic}") format("woff2");
+    }
+    @font-face {
+      font-family: "OpenDyslexic";
+      font-style: normal;
+      font-weight: 700;
+      src: url("${openDyslexic700}") format("woff2");
+    }
+    @font-face {
+      font-family: "OpenDyslexic";
+      font-style: italic;
+      font-weight: 700;
+      src: url("${openDyslexic700Italic}") format("woff2");
+    }
+    body *:not(code):not(pre):not(kbd):not(samp) {
+      font-family: "OpenDyslexic", system-ui, sans-serif !important;
+    }`
+      : ''
 
   return `
+    ${dyslexicRules}
     :root {
       color-scheme: ${prefs.theme === 'dark' ? 'dark' : 'light'};
+      /* foliate-js caches the initial chapter background on #background; setting
+         --theme-bg-color lets setStyles() repaint margins/gutters live on theme switches. */
+      --theme-bg-color: ${t.bg};
     }
     html, body {
       background-color: ${t.bg} !important;

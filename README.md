@@ -23,7 +23,7 @@ An offline-first, cross-platform (Linux, macOS, Windows) digital book library an
 
 ## Development & Building
 
-### NixOS (Recommended on this machine)
+### NixOS (Orignal Dev Environment)
 
 ```bash
 nix-shell
@@ -96,9 +96,7 @@ Developer onboarding docs live in [`docs/`](docs/README.md):
 ## Planned
 
 - Kiwix (`.zim`) offline archive metadata indexing and external Kiwix Desktop launching.
-- `pdfjs-dist` text layer for PDF text selection, search, and screen readers.
 - Android `WailsPathHandler` HTTP `206` Range streaming for large PDFs and audiobooks.
-- Built-in offline text-to-speech (`foliate-js` `view.initTTS()` + local voice engine).
 
 ## Built With (Key Open-Source Dependencies)
 

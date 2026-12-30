@@ -7,7 +7,8 @@ Welcome to **LibraryOS** — an offline-first, cross-platform desktop digital bo
 | Doc | What it covers |
 | :--- | :--- |
 | [Getting Started](getting-started.md) | Environment setup (NixOS `shell.nix`, Linux, macOS, Windows), build/run commands, tests, and common gotchas |
-| [Code Flow Guide](code-flow.md) | End-to-end sequence diagrams, complete backend function reference, and a backend-dev-friendly frontend tour |
+| [Backend Code Flow](code-flow-backend.md) | Go "Where do I edit X?" cheat sheet, startup/import/streaming diagrams, zero-remux MP4 patching, and backend gotchas |
+| [Frontend Code Flow](code-flow-frontend.md) | React "Where do I edit X?" cheat sheet, component tree, reader engines (incl. OpenDyslexic & AudioReader), and WebKitGTK gotchas |
 | [Building Release Binaries](building.md) | Producing standalone offline binaries for Linux, macOS, Windows, and Android (plus CI matrix example) |
 | [Android Port Guide](android.md) | Complete list of Android changes across Go, React, Gradle/Java, build tooling, troubleshooting, and future improvements |
 | [Architecture](architecture.md) | High-level system diagram, Go/frontend module map, SQLite schema, Wails v3 IPC bridge, and media streaming |

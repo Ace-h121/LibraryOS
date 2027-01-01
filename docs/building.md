@@ -69,8 +69,8 @@ wails3 task linux:docker GTK_VARIANT=gtk3 # Ubuntu 22.04 (GTK3 + WebKit2GTK 4.1 
 ```mermaid
 flowchart LR
     Ignore[".dockerignore"] --> S1["Stage 1: frontend\nnode:22-bookworm-slim\n(pnpm install + build)"]
-    Ignore --> S2["Stage 2: builder (Linux)\nubuntu:24.04 or 22.04\n(Go 1.26.0 + GTK/WebKitGTK)"]
-    Ignore --> S4["Stage 4: windows-builder\ngolang:1.26-bookworm\n(CGO_ENABLED=0)"]
+    Ignore --> S2["Stage 2: builder (Linux)\nubuntu:24.04 or 22.04\n(Go 1.27.0 + GTK/WebKitGTK)"]
+    Ignore --> S4["Stage 4: windows-builder\ngolang:1.27-bookworm\n(CGO_ENABLED=0)"]
     S1 -->|"frontend/dist"| S2
     S1 -->|"frontend/dist"| S4
     S2 -->|"/out/libraryos"| S3["Stage 3: export\n(--target export)"]
@@ -80,9 +80,9 @@ flowchart LR
 ```
 
 - **Stage 1 (`frontend`)**: installs `pnpm` via `npm`, copies only lockfile/config first (so Go-only changes reuse the cached `node_modules` layer), and runs `pnpm run build`.
-- **Stage 2 (`builder`)**: installs native GTK/WebKitGTK dev headers and the official Go `1.26.0` tarball (avoiding glibc mismatches on Ubuntu 22.04), caches `go mod download`, copies `frontend/dist` from Stage 1, and builds with `CGO_ENABLED=1 -ldflags="-s -w"`.
+- **Stage 2 (`builder`)**: installs native GTK/WebKitGTK dev headers and the official Go `1.27.0` tarball (avoiding glibc mismatches on Ubuntu 22.04), caches `go mod download`, copies `frontend/dist` from Stage 1, and builds with `CGO_ENABLED=1 -ldflags="-s -w"`.
 - **Stage 3 (`export`)**: `FROM scratch` so `docker build --output type=local,dest=dist` writes only `dist/libraryos` without leaving a container behind.
-- **Stage 4 (`windows-builder`) & Stage 5 (`export-windows`)**: cross-compiles pure-Go `libraryos.exe` (`--amd64` default) or `libraryos-arm64.exe` (`--arm64`) using `golang:1.26-bookworm` with `CGO_ENABLED=0 -ldflags="-H windowsgui -s -w"`. BuildKit skips Stage 2 completely when targeting Windows.
+- **Stage 4 (`windows-builder`) & Stage 5 (`export-windows`)**: cross-compiles pure-Go `libraryos.exe` (`--amd64` default) or `libraryos-arm64.exe` (`--arm64`) using `golang:1.27-bookworm` with `CGO_ENABLED=0 -ldflags="-H windowsgui -s -w"`. BuildKit skips Stage 2 completely when targeting Windows.
 - **Target machine**: needs only the matching runtime libraries (`./building/install-linux-deps.sh --runtime`, plus `--gtk3` if built with `--gtk3`).
 - **NixOS note**: start the Docker daemon first (`sudo systemctl start docker`) if it isn't running. Unlike `wails3 build` inside `nix-shell`, the Docker binary links against standard glibc instead of `/nix/store`.
 
@@ -149,7 +149,7 @@ Categories=Office;Education;Utility;
   ```bash
   xcode-select --install
   ```
-- Go `1.26+`, Node.js `22+`, `pnpm`
+- Go `1.27+`, Node.js `22+`, `pnpm`
 
 ### Build Single-Arch Binary
 
@@ -188,7 +188,7 @@ cat > dist/LibraryOS.app/Contents/Info.plist <<'EOF'
   <key>CFBundleIdentifier</key><string>dev.libraryos.app</string>
   <key>CFBundleName</key><string>LibraryOS</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>CFBundleShortVersionString</key><string>1.0.0</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>
@@ -204,7 +204,7 @@ EOF
 
 ### Prerequisites
 
-- Go `1.26+`, Node.js `22+`, `pnpm`
+- Go `1.27+`, Node.js `22+`, `pnpm`
 - **WebView2 Runtime** (preinstalled on Windows 11 and modern Windows 10)
 - Build runs cleanly with standard PowerShell or Command Prompt (no Visual Studio C++ compiler required for Wails v3 on Windows).
 

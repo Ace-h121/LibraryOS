@@ -11,8 +11,8 @@
 
 ARG BASE_IMAGE=ubuntu:24.04
 ARG GTK_VARIANT=gtk4
-ARG GO_VERSION=1.26.0
-ARG GOLANG_IMAGE=golang:1.26-bookworm
+ARG GO_VERSION=1.27.0
+ARG GOLANG_IMAGE=golang:1.27-bookworm
 ARG WINDOWS_ARCH=amd64
 
 # ---------------------------------------------------------------------------

@@ -4,7 +4,7 @@ This guide gets you from a fresh clone to building, running, and testing **Libra
 
 ## Prerequisites
 
-- **Go** `1.26+`
+- **Go** `1.27+`
 - **Node.js** `22.13+` and **`pnpm`** (required by `pdfjs-dist 5` and `vite 6`)
 - **OS WebView dependencies**:
   - **Linux**: `gtk4`, `webkitgtk-6.0`, `libsoup-3`, `glib`, `pkg-config`, plus GStreamer plugins (`base`, `good`, `bad`, `libav`) for MP3/M4A/M4B audiobook playback

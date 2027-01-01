@@ -9,7 +9,7 @@ info:
   description: "Offline-first SteamOS-style digital book library and reader"
   copyright: "Copyright (c) 2026 LibraryOS"
   comments: "Offline-first digital book library and reader"
-  version: "0.1.0"
+  version: "1.0.0"
 
 dev_mode:
   root_path: .

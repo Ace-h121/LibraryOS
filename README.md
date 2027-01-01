@@ -2,11 +2,11 @@
 
 An offline-first, cross-platform (Linux, macOS, Windows) digital book library and reader with a **SteamOS / Big Picture**-inspired interface.
 
-## Features (MVP)
+## Features
 
 - **SteamOS-Style Interface**: Customizable dark themes/presets, custom top-left brand name & icon, adjustable card size/roundness, dynamic hero banner, horizontal carousels, quick-access menu (`Tab`) with fullscreen & quit controls, instant search (`/`), and bookshelves/collections.
 - **Built-in Multi-Format Reader (100% Offline)**:
-  - `EPUB`, `MOBI`, `AZW/AZW3/KF8` (DRM-free), `FB2/FB2.ZIP`, `CBZ`, `CBT` (`.tar`), and `CBR` (`.rar` + ZIP fallback) via `foliate-js`
+  - `EPUB`, `MOBI`, `AZW/AZW3/KF8` (DRM-free), `FB2/FB2.ZIP`, `CBZ`, `CBT` (`.tar`), and `CBR` (`.rar` + ZIP fallback) via `foliate-js` — with live Dark/Sepia/Light theme switching and bundled Serif, Sans, and **OpenDyslexic** fonts
   - `MP3`, `M4A`, `M4B` audiobooks via the built-in HTML5 `<audio>` player (loopback HTTP Range streaming, chapter skipping & drawer, zero-remux static cover-track patching for legacy `.m4b` files, playback speed, sleep timer, saved position)
   - `PDF` via locally bundled `pdfjs-dist` worker with HTTP Range streaming & lazy page-1 cover thumbnails
   - `TXT`, `Markdown`, `HTML` with sanitized rendering & dark/sepia/light themes
@@ -23,7 +23,7 @@ An offline-first, cross-platform (Linux, macOS, Windows) digital book library an
 
 ## Development & Building
 
-### NixOS (Recommended on this machine)
+### NixOS (Orignal Dev Environment)
 
 ```bash
 nix-shell
@@ -41,9 +41,11 @@ wails3 task linux:docker GTK_VARIANT=gtk3  # Ubuntu 22.04 (GTK3 + WebKit2GTK 4.1
 ### Linux (Native on Debian/Ubuntu/Fedora/Arch)
 
 ```bash
-./building/install-linux-deps.sh          # Installs GTK4/WebKitGTK 6.0, Node.js 22.13+, and pnpm
+./building/install-linux-deps.sh          # Installs GTK4/WebKitGTK 6.0, GStreamer plugins, Node.js 22.13+, and pnpm
 wails3 build
 ```
+
+> **Linux audiobook note:** `.m4a`/`.m4b` AAC playback inside WebKitGTK requires GStreamer's `bad` and `libav` plugins (`shell.nix` and `install-linux-deps.sh` handle this automatically; on Fedora, enable RPM Fusion for `gstreamer1-libav`).
 
 ### Cross-Build Windows
 
@@ -62,7 +64,7 @@ nix-shell building/shell-android.nix --run ./building/build-android.sh   # NixOS
 ./building/build-android.sh                                              # with ANDROID_HOME + ANDROID_NDK_HOME set
 ```
 
-See [Android Port Guide](docs/android.md) for the full list of Android changes, install commands, and troubleshooting (or [Building Full Binaries](docs/building.md#android-preview-port) for all platforms).
+See [Android Port Guide](docs/android.md) for the full list of Android changes, install commands, and troubleshooting (or [Building Full Binaries](docs/building.md#android-preview-port) for all platforms). Current preview limitations: no `Open Externally`, no folder watching, and `WailsPathHandler` buffers full responses without HTTP `206` Range slicing yet.
 
 ### macOS & Windows (Native)
 
@@ -91,6 +93,12 @@ Developer onboarding docs live in [`docs/`](docs/README.md):
 - [Architecture](docs/architecture.md) — module map, Wails v3 bridge, media streaming, and schema
 - [Contributing & Recipes](docs/contributing.md) — adding backend methods, book formats, and Kiwix plans
 
-## Planned Post-MVP
+## Planned
 
 - Kiwix (`.zim`) offline archive metadata indexing and external Kiwix Desktop launching.
+- Android `WailsPathHandler` HTTP `206` Range streaming for large PDFs and audiobooks.
+
+## Built With (Key Open-Source Dependencies)
+
+- [Wails v3](https://v3.wails.io/), [modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite), [audiometa](https://github.com/simonhull/audiometa), [rardecode](https://github.com/nwaples/rardecode)
+- [React](https://react.dev/), [Vite](https://vite.dev/), [Tailwind CSS](https://tailwindcss.com/), [foliate-js](https://github.com/johnfactotum/foliate-js), [pdfjs-dist](https://github.com/mozilla/pdf.js), [marked](https://marked.js.org/), [DOMPurify](https://github.com/cure53/DOMPurify), [lucide-react](https://lucide.dev/), and [OpenDyslexic](https://opendyslexic.org/) (`@fontsource/opendyslexic`, SIL OFL)

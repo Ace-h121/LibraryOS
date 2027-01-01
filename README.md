@@ -2,6 +2,18 @@
 
 An offline-first, cross-platform (Linux, macOS, Windows) digital book library and reader with a **SteamOS / Big Picture**-inspired interface.
 
+## Screenshots
+
+![LibraryOS Home — Hero Banner and Continue Reading shelf](docs/screenshots/home.png)
+
+| Built-in Reader (Themes & OpenDyslexic) | Audiobook Player (Chapters, Speed & Sleep Timer) |
+| :---: | :---: |
+| ![Built-in EPUB reader](docs/screenshots/reader.png) | ![Built-in M4B audiobook player](docs/screenshots/audiobook.png) |
+
+| Collections & Bookshelves | Theme & Branding Customization |
+| :---: | :---: |
+| ![Collections view](docs/screenshots/collections.png) | ![Color Themes & Custom Colors](docs/screenshots/themes.png) |
+
 ## Features
 
 - **SteamOS-Style Interface**: Customizable dark themes/presets, custom top-left brand name & icon, adjustable card size/roundness, dynamic hero banner, horizontal carousels, quick-access menu (`Tab`) with fullscreen & quit controls, instant search (`/`), and bookshelves/collections.
